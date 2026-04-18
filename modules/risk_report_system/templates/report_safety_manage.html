@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>2.5.3-2.5.4 安全管理情况 - {{ report.report_name }}</title>
+<style>
+    body { font-family:"Microsoft YaHei", Arial, sans-serif; background:#f2f4f7; padding:30px; }
+    .card { background:#fff; padding:18px 20px; border-radius:8px; box-shadow:0 4px 10px rgba(0,0,0,0.06); }
+    .topbar { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+    .title { font-size:18px; font-weight:700; margin:0; }
+    .meta { margin-top:8px; color:#666; font-size:13px; line-height:1.6; }
+    .btn { background:#409eff; color:#fff; border:none; padding:8px 14px; border-radius:4px; cursor:pointer; font-size:14px; }
+    .btn:disabled { background:#a0cfff; cursor:not-allowed; }
+    .btn-secondary { background:#999; }
+    .error { margin-top:10px; font-size:13px; color:#e74c3c; display:none; }
+    .ok { margin-top:10px; font-size:13px; color:#2e7d32; display:none; }
+    .lock { color:#e67e22; font-weight:600; }
+    .section { margin-top:16px; }
+    .section-title { font-weight:700; margin-bottom:8px; }
+    .fill-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    .fill-row input {
+        border:1px solid #ddd;
+        border-radius:4px;
+        padding:6px 8px;
+        font-size:14px;
+    }
+    textarea {
+        width:100%;
+        border:1px solid #ddd;
+        border-radius:4px;
+        padding:8px;
+        font-size:14px;
+        min-height:90px;
+        resize:vertical;
+    }
+    .image-block { margin-top:12px; }
+    .image-block input[type="file"] { display:block; margin-top:6px; }
+    .image-preview { margin-top:8px; }
+    .image-preview img {
+        max-width:100%;
+        max-height:320px;
+        object-fit:contain;
+        border:1px solid #eee;
+        border-radius:4px;
+    }
+    .page-nav {
+        margin-top: 16px;
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 10px;
+    }
+    .page-nav select {
+        padding: 6px 8px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        font-size: 14px;
+        background: #fff;
+    }
+</style>
+</head>
+<body>
+
+<div class="card">
+    <div class="topbar">
+        <div>
+            <p class="title">2.5.3-2.5.4 安全管理情况：{{ report.report_name }}</p>
+            <div class="meta">
+                项目：{{ report.project_name }}<br>
+                状态：<span id="statusText">{{ report.status }}</span>
+                <span id="lockHint" class="lock" style="display:none;">（已锁定，仅可查看）</span>
+            </div>
+        </div>
+        <div>
+            <button id="downloadBtn" class="btn btn-secondary" onclick="downloadReport()" style="display:none;">下载Word</button>
+            <button id="exportBtn" class="btn btn-secondary" onclick="exportDocx()" style="display:none;">导出Word</button>
+        </div>
+    </div>
+
+    <div id="err" class="error"></div>
+    <div id="ok" class="ok"></div>
+
+    <div class="section">
+        <div class="section-title">2.5.3 公司安全管理制度和应急预案情况</div>
+        <div class="fill-row">
+            <span>为切实有效地做好安全管理工作，确保工作中的人员生命和财产安全，预防发生生产安全事故，以及对突发事件开展科学、有效、及时的应急处置，</span>
+            <input id="company_safety_text_1" placeholder="填写内容1">
+            <span>根据实际情况，</span>
+            <input id="company_safety_text_2" placeholder="填写内容2">
+            <span>已完成编制等工作。</span>
+        </div>
+    </div>
+
+    <div class="section">
+        <div class="section-title">2.5.4 物业公司安全管理组织机构</div>
+        <textarea id="property_safety_org_text" placeholder="填写内容"></textarea>
+        <div class="image-block">
+            <div>具体组织架构图如下（可上传图片）：</div>
+            <input id="orgImage" type="file" accept=".png,.jpg,.jpeg">
+            <button id="uploadBtn" class="btn btn-secondary" onclick="uploadOrgImage()">上传图片</button>
+            <button id="deleteOrgBtn" class="btn btn-secondary" onclick="deleteOrgImage()">删除图片</button>
+            <div class="image-preview" id="orgPreview"></div>
+        </div>
+    </div>
+
+    <div class="page-nav">
+        <button id="saveBtn" class="btn" onclick="saveContent()">保存</button>
+        <a class="btn btn-secondary" href="{{ page_flow[current_page-2].url if current_page > 1 else 'javascript:void(0)' }}">上一页</a>
+        <select id="pageSelect">
+            {% for p in page_flow %}
+                <option value="{{ p.url }}" {% if p.no == current_page %}selected{% endif %}>{{ p.no }}</option>
+            {% endfor %}
+        </select>
+        <a class="btn btn-secondary" href="{{ page_flow[current_page].url if current_page < page_flow|length else 'javascript:void(0)' }}">下一页</a>
+    </div>
+</div>
+
+<script>
+const reportId = {{ report.id }};
+const saveBtn = document.getElementById("saveBtn");
+const downloadBtn = document.getElementById("downloadBtn");
+const exportBtn = document.getElementById("exportBtn");
+const errEl = document.getElementById("err");
+const okEl = document.getElementById("ok");
+const statusText = document.getElementById("statusText");
+const lockHint = document.getElementById("lockHint");
+const pageSelect = document.getElementById("pageSelect");
+const text1El = document.getElementById("company_safety_text_1");
+const text2El = document.getElementById("company_safety_text_2");
+const orgTextEl = document.getElementById("property_safety_org_text");
+const uploadBtn = document.getElementById("uploadBtn");
+const deleteBtn = document.getElementById("deleteOrgBtn");
+
+function showErr(msg) {
+    errEl.innerText = msg;
+    errEl.style.display = "block";
+    okEl.style.display = "none";
+}
+function showOk(msg) {
+    okEl.innerText = msg;
+    okEl.style.display = "block";
+    errEl.style.display = "none";
+}
+
+function setLocked(locked) {
+    saveBtn.disabled = locked;
+    lockHint.style.display = locked ? "inline" : "none";
+    const inputs = document.querySelectorAll("input, textarea");
+    inputs.forEach(i => i.disabled = locked);
+    uploadBtn.disabled = locked;
+    if (deleteBtn) deleteBtn.disabled = locked;
+}
+
+function setDownloadable(status) {
+    const downloadable = status && status !== "draft";
+    downloadBtn.style.display = downloadable ? "inline-block" : "none";
+    downloadBtn.disabled = !downloadable;
+}
+
+function setExportable(status) {
+    const exportable = status && status !== "draft";
+    exportBtn.style.display = exportable ? "inline-block" : "none";
+    exportBtn.disabled = !exportable;
+}
+
+if (pageSelect) {
+    pageSelect.addEventListener("change", function () {
+        window.location.href = this.value;
+    });
+}
+
+function renderPreview(url) {
+    const el = document.getElementById("orgPreview");
+    el.innerHTML = url ? `<img src="${url}" alt="组织架构图">` : "";
+}
+
+function uploadOrgImage() {
+    if (saveBtn.disabled) return;
+    const input = document.getElementById("orgImage");
+    if (!input.files || !input.files.length) {
+        showErr("请选择要上传的图片");
+        return;
+    }
+    const form = new FormData();
+    form.append("file", input.files[0]);
+
+    fetch(`/report/${reportId}/property/org/upload`, {
+        method: "POST",
+        credentials: "same-origin",
+        body: form
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (!d.success) {
+            showErr(d.msg || "上传失败");
+            return;
+        }
+        renderPreview(d.url);
+        showOk("上传成功");
+    })
+    .catch(() => showErr("服务器异常，请稍后再试"));
+}
+
+function deleteOrgImage() {
+    if (saveBtn.disabled) return;
+    fetch(`/report/${reportId}/property/org/delete`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin"
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (!d.success) {
+            showErr(d.msg || "删除失败");
+            return;
+        }
+        renderPreview("");
+        showOk("删除成功");
+        loadContent();
+    })
+    .catch(() => showErr("请求失败，请稍后重试"));
+}
+
+function loadContent() {
+    fetch(`/report/${reportId}/content`, { method: "GET", credentials: "same-origin" })
+    .then(r => r.json())
+    .then(d => {
+        if (!d.success) {
+            showErr(d.msg || "加载失败");
+            return;
+        }
+        statusText.innerText = d.status || "";
+        setLocked(d.status !== "draft");
+        setDownloadable(d.status);
+        setExportable(d.status);
+
+        const data = d.data || {};
+        text1El.value = data["company_safety_text_1"] || "";
+        text2El.value = data["company_safety_text_2"] || "";
+        orgTextEl.value = data["property_safety_org_text"] || "";
+        const img = data["property_safety_org_image"];
+        if (img) renderPreview(`/uploads/${img}`);
+    })
+    .catch(() => showErr("服务器异常，请稍后再试"));
+}
+
+function downloadReport() {
+    if (downloadBtn.disabled) return;
+    window.location.href = `/report/${reportId}/export/docx`;
+}
+function exportDocx() {
+    if (exportBtn.disabled) return;
+    window.location.href = `/report/${reportId}/export/docx`;
+}
+
+function saveContent() {
+    if (saveBtn.disabled) return;
+    errEl.style.display = "none";
+    okEl.style.display = "none";
+
+    const content = {
+        company_safety_text_1: text1El.value.trim(),
+        company_safety_text_2: text2El.value.trim(),
+        property_safety_org_text: orgTextEl.value.trim()
+    };
+
+    saveBtn.disabled = true;
+    const old = saveBtn.innerText;
+    saveBtn.innerText = "保存中..";
+
+    fetch(`/report/${reportId}/content`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ content })
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (d.success) showOk(`保存成功（${d.saved || 0} 项）`);
+        else showErr(d.msg || "保存失败");
+        loadContent();
+    })
+    .catch(() => showErr("服务器异常，请稍后再试"))
+    .finally(() => {
+        saveBtn.disabled = false;
+        saveBtn.innerText = old;
+    });
+}
+
+loadContent();
+</script>
+
+</body>
+</html>

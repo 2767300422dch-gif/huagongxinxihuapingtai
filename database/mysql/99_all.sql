@@ -1,0 +1,14 @@
+SOURCE 00_init.sql;
+SOURCE 01_sys_foundation.sql;
+SOURCE 02_sys_support.sql;
+SOURCE 03_ops.sql;
+SOURCE 04_portrait.sql;
+SOURCE 05_risk_report.sql;
+SOURCE 06_contract.sql;
+SOURCE 07_inspect.sql;
+SOURCE 08_learn.sql;
+SOURCE 10_seed_basic.sql;
+SOURCE 13_seed_test_accounts.sql;
+SOURCE 15_portrait_import_history.sql;
+SOURCE 16_seed_inspect_launch.sql;
+SOURCE 17_portrait_workspace_state.sql;

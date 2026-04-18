@@ -1,0 +1,105 @@
+{% extends "inspect_center/base.html" %}
+
+{% block title %}{{ page_title }}{% endblock %}
+{% block page_title %}{{ page_title }}{% endblock %}
+{% block page_subtitle %}一期先采用文件上传型日报告，报告标题直接填写即可，日期支持手动录入，所属项目部按人员归属自动匹配。{% endblock %}
+
+{% block header_actions %}
+  <a href="{{ url_for('inspect_center.index') }}" class="btn">返回列表</a>
+  <a href="/dashboard" class="btn">返回平台首页</a>
+{% endblock %}
+
+{% block body %}
+  {% if message %}
+    <div class="banner banner-success">{{ message }}</div>
+  {% endif %}
+  {% if form_error %}
+    <div class="banner banner-error">{{ form_error }}</div>
+  {% endif %}
+
+  <section class="card form-card">
+    <form method="post" enctype="multipart/form-data" class="form-grid">
+      <div class="field">
+        <label for="report_title">报告标题</label>
+        <input id="report_title" type="text" name="report_title" value="{{ request.form.get('report_title', report.report_title if report else '') }}" placeholder="请输入报告标题">
+      </div>
+
+      <div class="field">
+        <label for="report_date">报告日期</label>
+        <input id="report_date" type="text" name="report_date" value="{{ request.form.get('report_date', report.report_date.isoformat() if report and report.report_date else '') }}" placeholder="例如：2026-04-11" inputmode="numeric" autocomplete="off">
+        <div class="hint">支持手动输入 `2026-04-11`、`2026/04/11`、`2026年4月11日`。</div>
+      </div>
+
+      <div class="field">
+        <label for="inspect_type">检查类型</label>
+        <input id="inspect_type" type="text" name="inspect_type" value="{{ request.form.get('inspect_type', report.inspect_type if report else '') }}" placeholder="例如：日常检查 / 专项检查 / 复查">
+      </div>
+
+      <div class="field">
+        <label for="auto_project_name">所属项目部</label>
+        <input id="auto_project_name" type="text" value="{{ auto_project_name }}" readonly>
+        <div class="hint">系统会根据当前账号或所选检查老师在数据库中的所属项目部自动匹配，无需手动选择。</div>
+      </div>
+
+      {% if scope.level == "all" %}
+        <div class="field">
+          <label for="inspector_user_id">检查老师</label>
+          <select id="inspector_user_id" name="inspector_user_id">
+            <option value="">请选择检查老师</option>
+            {% set selected_inspector_id = request.form.get('inspector_user_id', report.inspector_user_id if report else '') %}
+            {% for teacher in teacher_options %}
+              <option value="{{ teacher.id }}" data-org-name="{{ teacher.org_name }}" {% if selected_inspector_id|string == teacher.id|string %}selected{% endif %}>{{ teacher.display_name }} / {{ teacher.org_name }}</option>
+            {% endfor %}
+          </select>
+          <div class="hint">选择检查老师后，所属项目部将按该老师的数据库绑定关系自动带出。</div>
+        </div>
+      {% endif %}
+
+      <div class="field {% if scope.level != 'all' %}field-full{% endif %}">
+        <label for="report_file">{% if report %}替换原始文件{% else %}原始报告文件{% endif %}</label>
+        <input id="report_file" type="file" name="report_file">
+        <div class="hint">
+          {% if report %}
+            不选择新文件则保留当前原始文件。当前最新文件：{{ report.files[0].original_name if report.files else '无' }}
+          {% else %}
+            支持上传 Word、PDF、图片或其他日报告原始文件。
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="field field-full">
+        <label for="summary_text">检查备注</label>
+        <textarea id="summary_text" name="summary_text" placeholder="可填写检查备注、现场情况、问题概述等说明。">{{ request.form.get('summary_text', report.summary_text if report else '') }}</textarea>
+      </div>
+
+      <div class="field field-full">
+        <div class="toolbar" style="padding:0; margin:0; border:0; background:none; box-shadow:none;">
+          <button class="btn btn-primary" type="submit">{{ submit_label }}</button>
+          <a href="{{ url_for('inspect_center.index') }}" class="btn">取消</a>
+        </div>
+      </div>
+    </form>
+  </section>
+
+  {% if scope.level == "all" %}
+    <script>
+      (function () {
+        const teacherSelect = document.getElementById("inspector_user_id");
+        const projectInput = document.getElementById("auto_project_name");
+        if (!teacherSelect || !projectInput) {
+          return;
+        }
+
+        const defaultText = "选择检查老师后自动带出";
+        const syncProjectName = () => {
+          const selected = teacherSelect.options[teacherSelect.selectedIndex];
+          const orgName = selected ? selected.getAttribute("data-org-name") : "";
+          projectInput.value = orgName || defaultText;
+        };
+
+        teacherSelect.addEventListener("change", syncProjectName);
+        syncProjectName();
+      })();
+    </script>
+  {% endif %}
+{% endblock %}

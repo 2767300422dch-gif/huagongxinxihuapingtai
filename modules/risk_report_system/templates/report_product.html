@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ product_title }} - 报告列表</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: "Microsoft YaHei", Arial, sans-serif;
+            background: #f2f4f7;
+            color: #1f2937;
+        }
+        .topbar {
+            background: #409eff;
+            color: #fff;
+            padding: 16px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+        }
+        .topbar-title {
+            font-size: 18px;
+            font-weight: 700;
+        }
+        .topbar-link {
+            color: #fff;
+            font-size: 14px;
+            text-decoration: none;
+            white-space: nowrap;
+        }
+        .page {
+            padding: 28px 36px 36px;
+        }
+        .page-header {
+            margin-bottom: 18px;
+        }
+        .page-kicker {
+            margin: 0 0 6px;
+            font-size: 12px;
+            letter-spacing: 0.08em;
+            color: #2563eb;
+            text-transform: uppercase;
+        }
+        .page-header h1 {
+            margin: 0 0 10px;
+            font-size: 34px;
+        }
+        .page-meta {
+            margin: 0;
+            color: #4b5563;
+            line-height: 1.8;
+        }
+        .actions {
+            margin: 16px 0;
+        }
+        .btn {
+            background: #2563eb;
+            color: #fff;
+            border: none;
+            padding: 9px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .btn:disabled {
+            background: #93c5fd;
+            cursor: not-allowed;
+        }
+        .btn-secondary {
+            background: #6b7280;
+        }
+        .link-danger {
+            color: #dc2626;
+        }
+        .link-muted {
+            color: #9ca3af;
+        }
+        .quota {
+            font-size: 13px;
+            color: #374151;
+            margin-bottom: 14px;
+        }
+        table {
+            width: 100%;
+            background: #fff;
+            border-collapse: collapse;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+        }
+        th, td {
+            padding: 12px 14px;
+            border-bottom: 1px solid #eef2f7;
+            text-align: left;
+            vertical-align: middle;
+        }
+        th {
+            background: #f8fafc;
+            font-weight: 600;
+            color: #475569;
+        }
+        tr:last-child td {
+            border-bottom: none;
+        }
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .ownership-cell {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .ownership-name {
+            font-size: 12px;
+            color: #475569;
+            white-space: nowrap;
+        }
+        .ownership-self {
+            background: #dcfce7;
+            color: #166534;
+        }
+        .ownership-managed {
+            background: #dbeafe;
+            color: #1d4ed8;
+        }
+        .ownership-historical {
+            background: #fef3c7;
+            color: #92400e;
+        }
+        .ownership-unknown {
+            background: #e5e7eb;
+            color: #374151;
+        }
+        .empty {
+            padding: 24px;
+            background: #fff;
+            text-align: center;
+            color: #6b7280;
+            border-radius: 10px;
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.42);
+            justify-content: center;
+            align-items: center;
+            z-index: 999;
+        }
+        .modal-box {
+            background: #fff;
+            padding: 22px;
+            width: 380px;
+            border-radius: 10px;
+            box-shadow: 0 18px 45px rgba(15, 23, 42, 0.22);
+        }
+        .modal-box h3 {
+            margin-top: 0;
+            margin-bottom: 14px;
+        }
+        .form-group {
+            margin-bottom: 12px;
+        }
+        .form-group label {
+            display: block;
+            font-size: 13px;
+            margin-bottom: 6px;
+        }
+        .form-group input {
+            width: 100%;
+            padding: 9px 10px;
+            font-size: 14px;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            outline: none;
+            box-sizing: border-box;
+        }
+        .form-group input:focus {
+            border-color: #2563eb;
+        }
+        .modal-actions {
+            margin-top: 16px;
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+        .hint {
+            margin-top: 10px;
+            font-size: 13px;
+            color: #6b7280;
+            line-height: 1.6;
+        }
+        .error {
+            display: none;
+            margin-top: 10px;
+            font-size: 13px;
+            color: #dc2626;
+        }
+    </style>
+</head>
+<body>
+
+<div class="topbar">
+    <div class="topbar-title">园区 AI 数智化风险分级管控报告编制系统</div>
+    <a class="topbar-link" href="{{ url_for('platform.dashboard') }}">返回平台首页</a>
+</div>
+
+<main class="page">
+    <div class="page-header">
+        <p class="page-kicker">Risk Control Module</p>
+        <h1>{{ product_title }}</h1>
+        <p class="page-meta">当前用户：{{ username }}</p>
+    </div>
+
+    <p class="quota">
+        当前账号可生成正式报告余额：
+        <strong>
+            {% if role == "admin" %}
+                不限（管理员）
+            {% else %}
+                {{ quota }}
+            {% endif %}
+        </strong>
+    </p>
+
+    <div class="actions">
+        <button class="btn" onclick="openModal()">+ 新建报告</button>
+    </div>
+
+    {% if reports and reports|length > 0 %}
+    <table>
+        <tr>
+            <th>报告名称</th>
+            <th>归属</th>
+            <th>企业名称</th>
+            <th>状态</th>
+            <th>创建时间</th>
+            <th>操作</th>
+        </tr>
+        {% for r in reports %}
+        <tr>
+            <td>{{ r.report_name }}</td>
+            <td>
+                <div class="ownership-cell">
+                    <span class="badge {{ r.badge_class }}">{{ r.label }}</span>
+                    {% if r.code == "managed" and r.owner_display_name %}
+                    <span class="ownership-name">{{ r.owner_display_name }}</span>
+                    {% endif %}
+                </div>
+            </td>
+            <td>{{ r.company_name }}</td>
+            <td>
+                {% if r.status == "draft" %}
+                    草稿
+                {% elif r.status == "generated" %}
+                    已生成
+                {% elif r.status == "archived" %}
+                    已归档
+                {% else %}
+                    {{ r.status }}
+                {% endif %}
+            </td>
+            <td>{{ r.created_at }}</td>
+            <td>
+                {% if r.status == "draft" %}
+                    <a href="/report/{{ r.id }}/team">编辑</a>
+                    &nbsp;|&nbsp;
+                    <a href="javascript:void(0)" onclick="generateReport({{ r.id }}, '{{ r.report_name }}', this)">生成</a>
+                    &nbsp;|&nbsp;
+                    <a href="javascript:void(0)" class="link-danger" onclick="deleteReport({{ r.id }}, '{{ r.report_name }}', this)">删除</a>
+                {% else %}
+                    <a href="/report/{{ r.id }}/team">查看</a>
+                    &nbsp;|&nbsp;
+                    <a href="/report/{{ r.id }}/export/docx">下载 Word</a>
+                    &nbsp;|&nbsp;
+                    <span class="link-muted">已锁定</span>
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+    </table>
+    {% else %}
+    <div class="empty">当前还没有报告，请先新建报告。</div>
+    {% endif %}
+</main>
+
+<div class="modal" id="modal" onclick="onMaskClick(event)">
+    <div class="modal-box">
+        <h3>新建报告</h3>
+
+        <div class="form-group">
+            <label>报告名称</label>
+            <input id="reportName" placeholder="例如：风险分级管控报告（2026版）" autocomplete="off">
+        </div>
+
+        <div class="form-group">
+            <label>企业名称</label>
+            <input id="companyName" placeholder="例如：某某化工有限公司" autocomplete="off">
+        </div>
+
+        <div class="hint">
+            系统会自动创建项目并与本报告关联。创建后默认为草稿，可继续编辑。
+        </div>
+
+        <div id="modalError" class="error"></div>
+
+        <div class="modal-actions">
+            <button id="saveBtn" class="btn" onclick="createReport()">保存</button>
+            <button class="btn btn-secondary" onclick="closeModal()">取消</button>
+        </div>
+    </div>
+</div>
+
+<script>
+const modal = document.getElementById("modal");
+const reportNameEl = document.getElementById("reportName");
+const companyNameEl = document.getElementById("companyName");
+const saveBtn = document.getElementById("saveBtn");
+const modalError = document.getElementById("modalError");
+const productCode = "{{ product_code }}";
+
+function openModal() {
+    modal.style.display = "flex";
+    modalError.style.display = "none";
+    modalError.innerText = "";
+    setTimeout(() => reportNameEl.focus(), 0);
+}
+
+function closeModal() {
+    modal.style.display = "none";
+    modalError.style.display = "none";
+    modalError.innerText = "";
+    reportNameEl.value = "";
+    companyNameEl.value = "";
+}
+
+function onMaskClick(event) {
+    if (event.target === modal) closeModal();
+}
+
+document.addEventListener("keydown", function (event) {
+    if (modal.style.display === "flex") {
+        if (event.key === "Escape") closeModal();
+        if (event.key === "Enter") createReport();
+    }
+});
+
+function showModalError(message) {
+    modalError.innerText = message;
+    modalError.style.display = "block";
+}
+
+function createReport() {
+    const name = reportNameEl.value.trim();
+    const companyName = companyNameEl.value.trim();
+
+    modalError.style.display = "none";
+    modalError.innerText = "";
+
+    if (!name || !companyName) {
+        showModalError("请完整填写报告名称和企业名称。");
+        return;
+    }
+    if (saveBtn.disabled) return;
+
+    saveBtn.disabled = true;
+    const oldText = saveBtn.innerText;
+    saveBtn.innerText = "保存中...";
+
+    fetch("/report/create_direct", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+            report_name: name,
+            company_name: companyName,
+            product_code: productCode
+        })
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (d.success) {
+            window.location.href = `/report/${d.report_id}/team`;
+        } else {
+            showModalError(d.msg || "创建失败");
+        }
+    })
+    .catch(() => showModalError("服务器异常，请稍后再试。"))
+    .finally(() => {
+        saveBtn.disabled = false;
+        saveBtn.innerText = oldText;
+    });
+}
+
+function generateReport(id, name, el) {
+    if (!confirm(`确认生成报告《${name}》？生成后将锁定不可编辑。`)) return;
+    if (el) el.style.pointerEvents = "none";
+    fetch(`/report/${id}/generate`, {
+        method: "POST",
+        credentials: "same-origin"
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (d.success) location.reload();
+        else alert(d.msg || "生成失败");
+    })
+    .catch(() => alert("服务器异常，请稍后再试。"))
+    .finally(() => {
+        if (el) el.style.pointerEvents = "auto";
+    });
+}
+
+function deleteReport(id, name, el) {
+    if (!confirm(`确认删除报告《${name}》？`)) return;
+    if (el) el.style.pointerEvents = "none";
+    fetch(`/report/${id}/delete`, {
+        method: "POST",
+        credentials: "same-origin"
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (d.success) location.reload();
+        else alert(d.msg || "删除失败");
+    })
+    .catch(() => alert("服务器异常，请稍后再试。"))
+    .finally(() => {
+        if (el) el.style.pointerEvents = "auto";
+    });
+}
+</script>
+
+</body>
+</html>

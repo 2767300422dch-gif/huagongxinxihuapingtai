@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ module_title }}</title>
+  <style>
+    body { margin: 0; font-family: "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; background: linear-gradient(135deg, #07101c, #0c1628); color: #e9f2ff; min-height: 100vh; }
+    .wrap { width: min(980px, calc(100% - 2rem)); margin: 0 auto; padding: 40px 0; }
+    .card { background: rgba(8,18,35,.82); border: 1px solid rgba(129,168,219,.24); border-radius: 24px; padding: 32px; box-shadow: 0 28px 60px rgba(0,0,0,.35); }
+    .tag { display: inline-block; color: #42d7ff; letter-spacing: .24em; font-size: 12px; text-transform: uppercase; }
+    h1 { margin: 14px 0 10px; font-size: 36px; line-height: 1.2; }
+    p { color: #9eb2cf; line-height: 1.8; }
+    ul { margin: 24px 0 0; padding-left: 18px; color: #cfe0f4; line-height: 1.9; }
+    a { display: inline-block; margin-top: 28px; padding: 12px 18px; border-radius: 999px; text-decoration: none; color: #021421; background: linear-gradient(135deg, #61e8ff, #1bc4ff); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="card">
+      <span class="tag">{{ module_code }}</span>
+      <h1>{{ module_title }}</h1>
+      <p>{{ summary_text }}</p>
+      <ul>
+        {% for point in points %}
+          <li>{{ point }}</li>
+        {% endfor %}
+      </ul>
+      <a href="{{ return_path }}">返回平台首页</a>
+    </section>
+  </main>
+</body>
+</html>

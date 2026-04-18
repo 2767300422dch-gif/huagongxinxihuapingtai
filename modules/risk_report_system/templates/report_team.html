@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>人员—评估小组 - {{ report.report_name }}</title>
+<style>
+    body { font-family:"Microsoft YaHei", Arial, sans-serif; background:#f2f4f7; padding:30px; }
+    .card { background:#fff; padding:18px 20px; border-radius:8px; box-shadow:0 4px 10px rgba(0,0,0,0.06); }
+    .topbar { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+    .title { font-size:18px; font-weight:700; margin:0; }
+    .meta { margin-top:8px; color:#666; font-size:13px; line-height:1.6; }
+    .btn { background:#409eff; color:#fff; border:none; padding:8px 14px; border-radius:4px; cursor:pointer; font-size:14px; }
+    .btn:disabled { background:#a0cfff; cursor:not-allowed; }
+    .btn-secondary { background:#999; }
+    .hint { margin-top:10px; font-size:13px; color:#666; }
+    .error { margin-top:10px; font-size:13px; color:#e74c3c; display:none; }
+    .ok { margin-top:10px; font-size:13px; color:#2e7d32; display:none; }
+    .lock { color:#e67e22; font-weight:600; }
+
+    .team-title { text-align:center; font-weight:700; margin:18px 0 10px; font-family:"SimSun","宋体","Microsoft YaHei",Arial,sans-serif; }
+    .team-table {
+        width:100%;
+        border-collapse:collapse;
+        background:#fff;
+        margin-top:6px;
+    }
+    .team-table th, .team-table td {
+        border:1px solid #333;
+        padding:10px;
+        text-align:center;
+        font-size:14px;
+    }
+    .team-table input {
+        width:100%;
+        box-sizing:border-box;
+        border:none;
+        outline:none;
+        padding:6px 4px;
+        font-size:14px;
+        background:transparent;
+    }
+    .controls { margin-top:12px; display:flex; gap:10px; }
+    .page-nav {
+        margin-top: 16px;
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 10px;
+    }
+    .page-nav select {
+        padding: 6px 8px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        font-size: 14px;
+        background: #fff;
+    }
+</style>
+</head>
+<body>
+
+<div class="card">
+    <div class="topbar">
+        <div>
+            <p class="title">1 评估小组：{{ report.report_name }}</p>
+            <div class="meta">
+                项目：{{ report.project_name }}<br>
+                状态：<span id="statusText">{{ report.status }}</span>
+                <span id="lockHint" class="lock" style="display:none;">（已锁定，仅可查看）</span>
+            </div>
+        </div>
+        <div>
+            <button id="exportBtn" class="btn btn-secondary" onclick="exportDocx()" style="display:none;">导出Word</button>
+        </div>
+    </div>
+
+    <div class="hint">
+        默认包含 1 名组员，可通过“添加组员”追加行。
+    </div>
+    <div id="err" class="error"></div>
+    <div id="ok" class="ok"></div>
+
+    <div class="team-title">安全风险评估小组</div>
+    <table class="team-table">
+        <thead>
+            <tr>
+                <th style="width:18%;">岗位</th>
+                <th style="width:22%;">姓名</th>
+                <th style="width:30%;">部门</th>
+                <th style="width:30%;">职务</th>
+            </tr>
+        </thead>
+        <tbody id="teamBody">
+            <tr class="leader-row">
+                <td>组长</td>
+                <td><input id="leader_name" placeholder="请输入姓名"></td>
+                <td><input id="leader_dept" placeholder="请输入部门"></td>
+                <td><input id="leader_duty" placeholder="请输入职务"></td>
+            </tr>
+            <tr class="deputy-row">
+                <td>副组长</td>
+                <td><input id="deputy_name" placeholder="请输入姓名"></td>
+                <td><input id="deputy_dept" placeholder="请输入部门"></td>
+                <td><input id="deputy_duty" placeholder="请输入职务"></td>
+            </tr>
+            <tr class="member-row">
+                <td class="member-role">组员</td>
+                <td><input placeholder="请输入姓名"></td>
+                <td><input placeholder="请输入部门"></td>
+                <td><input placeholder="请输入职务"></td>
+            </tr>
+        </tbody>
+    </table>
+
+    <div class="controls">
+        <button id="addMemberBtn" class="btn btn-secondary" onclick="addMember()">+ 添加组员</button>
+        <button id="removeMemberBtn" class="btn btn-secondary" onclick="removeMember()">- 删除组员</button>
+    </div>
+
+    <div class="page-nav">
+        <button id="saveBtn" class="btn" onclick="saveTeam()">保存</button>
+        <a class="btn btn-secondary" href="{{ page_flow[current_page-2].url if current_page > 1 else 'javascript:void(0)' }}">上一页</a>
+        <select id="pageSelect">
+            {% for p in page_flow %}
+                <option value="{{ p.url }}" {% if p.no == current_page %}selected{% endif %}>{{ p.no }}</option>
+            {% endfor %}
+        </select>
+        <a class="btn btn-secondary" href="{{ page_flow[current_page].url if current_page < page_flow|length else 'javascript:void(0)' }}">下一页</a>
+    </div>
+</div>
+
+<script>
+const reportId = {{ report.id }};
+const saveBtn = document.getElementById("saveBtn");
+const exportBtn = document.getElementById("exportBtn");
+const errEl = document.getElementById("err");
+const okEl = document.getElementById("ok");
+const statusText = document.getElementById("statusText");
+const lockHint = document.getElementById("lockHint");
+const teamBody = document.getElementById("teamBody");
+const addMemberBtn = document.getElementById("addMemberBtn");
+const removeMemberBtn = document.getElementById("removeMemberBtn");
+const pageSelect = document.getElementById("pageSelect");
+
+function showErr(msg) {
+    errEl.innerText = msg;
+    errEl.style.display = "block";
+    okEl.style.display = "none";
+}
+function showOk(msg) {
+    okEl.innerText = msg;
+    okEl.style.display = "block";
+    errEl.style.display = "none";
+}
+
+function setLocked(locked) {
+    saveBtn.disabled = locked;
+    lockHint.style.display = locked ? "inline" : "none";
+    addMemberBtn.disabled = locked;
+    removeMemberBtn.disabled = locked;
+    const inputs = teamBody.querySelectorAll("input");
+    inputs.forEach(i => i.disabled = locked);
+}
+
+if (pageSelect) {
+    pageSelect.addEventListener("change", function () {
+        window.location.href = this.value;
+    });
+}
+
+function setExportable(status) {
+    const exportable = status && status !== "draft";
+    exportBtn.style.display = exportable ? "inline-block" : "none";
+    exportBtn.disabled = !exportable;
+}
+
+function memberRows() {
+    return Array.from(document.querySelectorAll(".member-row"));
+}
+
+function updateMemberRowspan() {
+    const rows = memberRows();
+    const firstRoleCell = document.querySelector(".member-role");
+    if (firstRoleCell) {
+        firstRoleCell.rowSpan = rows.length || 1;
+    }
+}
+
+function addMemberRow(data) {
+    const row = document.createElement("tr");
+    row.className = "member-row";
+    const isFirst = memberRows().length === 0;
+    if (isFirst) {
+        const roleCell = document.createElement("td");
+        roleCell.className = "member-role";
+        roleCell.textContent = "组员";
+        row.appendChild(roleCell);
+    }
+    const nameCell = document.createElement("td");
+    const nameInput = document.createElement("input");
+    nameInput.placeholder = "请输入姓名";
+    nameInput.value = (data && data.name) || "";
+    nameCell.appendChild(nameInput);
+
+    const deptCell = document.createElement("td");
+    const deptInput = document.createElement("input");
+    deptInput.placeholder = "请输入部门";
+    deptInput.value = (data && data.department) || "";
+    deptCell.appendChild(deptInput);
+
+    const dutyCell = document.createElement("td");
+    const dutyInput = document.createElement("input");
+    dutyInput.placeholder = "请输入职务";
+    dutyInput.value = (data && data.duty) || "";
+    dutyCell.appendChild(dutyInput);
+
+    if (!isFirst) {
+        row.appendChild(nameCell);
+        row.appendChild(deptCell);
+        row.appendChild(dutyCell);
+    } else {
+        row.appendChild(nameCell);
+        row.appendChild(deptCell);
+        row.appendChild(dutyCell);
+    }
+
+    teamBody.appendChild(row);
+    updateMemberRowspan();
+}
+
+function addMember() {
+    addMemberRow({ name: "", department: "", duty: "" });
+}
+
+function removeMember() {
+    const rows = memberRows();
+    if (rows.length <= 1) return;
+    const last = rows[rows.length - 1];
+    last.remove();
+    updateMemberRowspan();
+}
+
+function clearMembers() {
+    memberRows().forEach(r => r.remove());
+}
+
+function collectMembers() {
+    const rows = memberRows();
+    return rows.map((row, idx) => {
+        const inputs = row.querySelectorAll("input");
+        return {
+            name: inputs[0].value.trim(),
+            department: inputs[1].value.trim(),
+            duty: inputs[2].value.trim()
+        };
+    });
+}
+
+function loadTeam() {
+    fetch(`/report/${reportId}/team/data`, {
+        method: "GET",
+        credentials: "same-origin"
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (!d.success) {
+            showErr(d.msg || "加载失败");
+            return;
+        }
+        statusText.innerText = d.status || "";
+        setExportable(d.status);
+
+        document.getElementById("leader_name").value = d.leader?.name || "";
+        document.getElementById("leader_dept").value = d.leader?.department || "";
+        document.getElementById("leader_duty").value = d.leader?.duty || "";
+
+        document.getElementById("deputy_name").value = d.deputy?.name || "";
+        document.getElementById("deputy_dept").value = d.deputy?.department || "";
+        document.getElementById("deputy_duty").value = d.deputy?.duty || "";
+
+        clearMembers();
+        const members = Array.isArray(d.members) && d.members.length ? d.members : [{ name:"", department:"", duty:"" }];
+        members.forEach(m => addMemberRow(m));
+        setLocked(d.status !== "draft");
+    })
+    .catch(() => showErr("服务器异常，请稍后再试"));
+}
+
+function exportDocx() {
+    if (exportBtn.disabled) return;
+    window.location.href = `/report/${reportId}/export/docx`;
+}
+
+function saveTeam() {
+    if (saveBtn.disabled) return;
+    errEl.style.display = "none";
+    okEl.style.display = "none";
+
+    const payload = {
+        leader: {
+            name: document.getElementById("leader_name").value.trim(),
+            department: document.getElementById("leader_dept").value.trim(),
+            duty: document.getElementById("leader_duty").value.trim(),
+        },
+        deputy: {
+            name: document.getElementById("deputy_name").value.trim(),
+            department: document.getElementById("deputy_dept").value.trim(),
+            duty: document.getElementById("deputy_duty").value.trim(),
+        },
+        members: collectMembers()
+    };
+
+    saveBtn.disabled = true;
+    const old = saveBtn.innerText;
+    saveBtn.innerText = "保存中...";
+
+    fetch(`/report/${reportId}/team/data`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify(payload)
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (d.success) showOk("保存成功");
+        else showErr(d.msg || "保存失败");
+        loadTeam();
+    })
+    .catch(() => showErr("服务器异常，请稍后再试"))
+    .finally(() => {
+        saveBtn.disabled = false;
+        saveBtn.innerText = old;
+    });
+}
+
+loadTeam();
+</script>
+
+</body>
+</html>

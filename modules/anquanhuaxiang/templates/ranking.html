@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>企业安全画像</title>
+  <style>
+    :root {
+      --bg: #08101d;
+      --panel: rgba(8, 18, 35, 0.78);
+      --panel-strong: rgba(10, 22, 42, 0.92);
+      --card: rgba(7, 19, 36, 0.72);
+      --line: rgba(129, 168, 219, 0.24);
+      --text: #e9f2ff;
+      --muted: #98afcc;
+      --brand: #42d7ff;
+      --warn: #ffb2b2;
+      --shadow: 0 26px 60px rgba(0, 0, 0, 0.35);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--text);
+      overflow-x: hidden;
+      background:
+        radial-gradient(circle at 0 0, rgba(66, 215, 255, 0.18), transparent 34%),
+        radial-gradient(circle at 100% 100%, rgba(29, 78, 216, 0.16), transparent 38%),
+        linear-gradient(135deg, #07101c 0%, #08111f 45%, #0c1628 100%);
+    }
+    .container {
+      width: min(100%, 1800px);
+      margin: 20px auto;
+      padding: 0 16px 28px;
+    }
+    .head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .head h1 {
+      margin: 0;
+      font-size: 24px;
+    }
+    .head-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      border: 1px solid var(--brand);
+      color: #031420;
+      background: linear-gradient(135deg, #61e8ff, #1bc4ff);
+      text-decoration: none;
+      border-radius: 12px;
+      padding: 9px 12px;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 18px 30px rgba(27, 196, 255, 0.2);
+    }
+    .section {
+      margin-top: 16px;
+    }
+    .section-title {
+      margin: 0 0 8px;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .section-hint {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.65;
+      margin-bottom: 10px;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+    .table-wrap {
+      overflow: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+    th, td {
+      border-bottom: 1px solid rgba(237, 242, 239, 0.18);
+      padding: 10px 8px;
+      font-size: 14px;
+      text-align: left;
+      vertical-align: middle;
+      word-break: break-word;
+    }
+    th {
+      background: rgba(10, 22, 42, 0.98);
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      font-weight: 700;
+    }
+    .heatmap-table {
+      min-width: 980px;
+    }
+    .heatmap-table th,
+    .heatmap-table td {
+      padding: 12px 10px;
+    }
+    .company-col {
+      width: 28%;
+    }
+    .factor-col {
+      width: 14%;
+    }
+    .summary-col {
+      width: 16%;
+    }
+    .company-link {
+      color: var(--text);
+      text-decoration: none;
+      display: block;
+    }
+    .company-link:hover {
+      color: var(--brand);
+    }
+    .company-cell {
+      background: rgba(255, 255, 255, 0.02);
+    }
+    .company-cell.focus {
+      background: rgba(66, 215, 255, 0.12);
+      border-left: 4px solid var(--brand);
+      padding-left: 14px;
+    }
+    .rank-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      background: var(--brand);
+      color: #031420;
+      font-size: 12px;
+      font-weight: 700;
+      margin-right: 8px;
+    }
+    .focus-tag {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(66, 215, 255, 0.18);
+      color: var(--brand);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .company-meta {
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+    .heat-cell {
+      --heat-alpha: 0;
+      background: rgba(66, 215, 255, var(--heat-alpha));
+      transition: background 0.18s ease;
+    }
+    .heat-cell.empty {
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--muted);
+    }
+    .heat-main {
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1;
+    }
+    .heat-sub {
+      margin-top: 6px;
+      font-size: 12px;
+      color: rgba(233, 242, 255, 0.76);
+      line-height: 1.5;
+    }
+    .summary-main {
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1.1;
+    }
+    .summary-sub {
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .focus-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      padding: 16px 16px 4px;
+    }
+    .focus-title {
+      margin: 0;
+      font-size: 20px;
+    }
+    .focus-desc {
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.65;
+    }
+    .focus-stats {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .stat-chip {
+      min-width: 110px;
+      padding: 10px 12px;
+      background: rgba(66, 215, 255, 0.08);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+    }
+    .stat-chip .k {
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .stat-chip .v {
+      margin-top: 4px;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .issue-table {
+      min-width: 1080px;
+    }
+    .issue-col {
+      width: 44%;
+    }
+    .issue-desc {
+      display: block;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 14px;
+    }
+    .issue-index {
+      color: var(--muted);
+      margin-right: 6px;
+      font-weight: 700;
+    }
+    .ranking-table {
+      min-width: 1100px;
+    }
+    .rank {
+      font-weight: 700;
+      color: var(--brand);
+    }
+    .note,
+    .warn-note {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      font-size: 12px;
+      line-height: 1.65;
+      box-shadow: var(--shadow);
+    }
+    .note {
+      background: rgba(8, 18, 35, 0.58);
+      color: var(--muted);
+    }
+    .warn-note {
+      background: rgba(255, 178, 178, 0.08);
+      color: var(--warn);
+    }
+    .empty {
+      color: var(--muted);
+      font-size: 14px;
+      padding: 12px 2px;
+    }
+    @media (max-width: 1440px) {
+      .container { padding: 0 12px 24px; }
+      th, td { padding: 8px 6px; font-size: 13px; }
+      .heat-main { font-size: 18px; }
+      .summary-main { font-size: 17px; }
+    }
+    @media (max-width: 1200px) {
+      .head {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="head">
+      <h1>企业安全画像</h1>
+      <div class="head-actions">
+        <a class="btn" href="{{ url_for('portrait.index') }}">返回录入页</a>
+        <a class="btn" href="/dashboard">返回平台首页</a>
+      </div>
+    </div>
+
+    {% if rank_rows %}
+      <section class="section">
+        <h2 class="section-title">企业要素热力图</h2>
+        <div class="section-hint">按企业对比人、机、环、管四类因素的累计危险分值。颜色越深表示该企业在该要素上的风险热度越高；主值为累计分值，小字为命中次数。</div>
+        <div class="panel table-wrap">
+          <table class="heatmap-table">
+            <thead>
+              <tr>
+                <th class="company-col">企业</th>
+                {% for label, code in factor_fields %}
+                  <th class="factor-col">{{ label }}的要素</th>
+                {% endfor %}
+                <th class="summary-col">综合情况</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in company_heatmap_rows %}
+                <tr>
+                  <td class="company-cell {% if row.is_focus %}focus{% endif %}">
+                    <a class="company-link" href="{{ row.focus_url }}">
+                      <span class="rank-badge">#{{ row.rank }}</span>{{ row.company_name }}
+                    </a>
+                    {% if row.is_focus %}
+                      <div class="focus-tag">当前查看</div>
+                    {% endif %}
+                    <div class="company-meta">隐患 {{ row.hazard_count }} 条，风险 {{ row.risk_count }} 项</div>
+                  </td>
+                  {% for cell in row.cells %}
+                    <td class="heat-cell {% if not cell.has_value %}empty{% endif %}" style="--heat-alpha: {{ '%.3f'|format(cell.alpha) }};">
+                      {% if cell.has_value %}
+                        <div class="heat-main">{{ '%.0f'|format(cell.score) }}</div>
+                        <div class="heat-sub">{{ cell.count }} 次命中</div>
+                      {% else %}
+                        <div class="heat-main">0</div>
+                        <div class="heat-sub">未命中</div>
+                      {% endif %}
+                    </td>
+                  {% endfor %}
+                  <td>
+                    <div class="summary-main">{{ '%.0f'|format(row.danger_degree) }}</div>
+                    <div class="summary-sub">总危险值</div>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {% if focus_company_summary %}
+        <section class="section">
+          <div class="panel">
+            <div class="focus-head">
+              <div>
+                <h2 class="focus-title">{{ focus_company_summary.company_name }} 隐患热力图</h2>
+                <div class="focus-desc">按单条隐患查看人、机、环、管四类要素的分布情况。颜色越深表示该隐患在对应要素上的危险分值越高。</div>
+              </div>
+              <div class="focus-stats">
+                <div class="stat-chip">
+                  <div class="k">当前排名</div>
+                  <div class="v">#{{ focus_company_summary.rank }}</div>
+                </div>
+                <div class="stat-chip">
+                  <div class="k">隐患数</div>
+                  <div class="v">{{ focus_company_summary.hazard_count }}</div>
+                </div>
+                <div class="stat-chip">
+                  <div class="k">风险数</div>
+                  <div class="v">{{ focus_company_summary.risk_count }}</div>
+                </div>
+                <div class="stat-chip">
+                  <div class="k">总危险值</div>
+                  <div class="v">{{ '%.0f'|format(focus_company_summary.danger_degree) }}</div>
+                </div>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="issue-table">
+                <thead>
+                  <tr>
+                    <th class="issue-col">隐患描述</th>
+                    {% for label, code in factor_fields %}
+                      <th>{{ label }}的要素</th>
+                    {% endfor %}
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for row in focus_issue_heatmap_rows %}
+                    <tr>
+                      <td title="{{ row.issue_desc }}">
+                        <span class="issue-desc">
+                          <span class="issue-index">{{ row.issue_index }}.</span>{{ row.issue_desc }}
+                        </span>
+                      </td>
+                      {% for cell in row.cells %}
+                        <td class="heat-cell {% if not cell.has_value %}empty{% endif %}" style="--heat-alpha: {{ '%.3f'|format(cell.alpha) }};">
+                          {% if cell.has_value %}
+                            <div class="heat-main">{{ '%.0f'|format(cell.score) }}</div>
+                            <div class="heat-sub">{{ cell.count }} 次命中</div>
+                          {% else %}
+                            <div class="heat-main">0</div>
+                            <div class="heat-sub">未命中</div>
+                          {% endif %}
+                        </td>
+                      {% endfor %}
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      {% endif %}
+
+      <section class="section">
+        <h2 class="section-title">排名结果</h2>
+        <div class="panel table-wrap">
+          <table class="ranking-table">
+            <thead>
+              <tr>
+                <th style="width: 72px;">排名</th>
+                <th style="width: 22%;">企业名称</th>
+                <th style="width: 8%;">隐患数</th>
+                <th style="width: 10%;">四因素合计</th>
+                <th style="width: 8%;">风险数</th>
+                <th style="width: 10%;">贴近度 S</th>
+                <th style="width: 10%;">N 值</th>
+                <th style="width: 10%;">危险等级</th>
+                <th style="width: 10%;">主导因素</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in rank_rows %}
+                <tr>
+                  <td class="rank">{{ row.rank }}</td>
+                  <td>{{ row.company_name }}</td>
+                  <td>{{ row.hazard_count }}</td>
+                  <td>{{ '%.0f'|format(row.danger_degree) }}</td>
+                  <td>{{ row.risk_count }}</td>
+                  <td>{{ '%.6f'|format(row.closeness) }}</td>
+                  <td>{{ '%+.1f%%'|format(row.n_value * 100) }}</td>
+                  <td>{{ row.n_level }}</td>
+                  <td>{{ row.n_factor_label }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="note">
+          贴近度 S 用于表示企业当前安全状态与理想安全状态的接近程度。一般情况下，S 值越大，说明企业整体风险控制表现越接近理想目标，综合安全画像相对更优；S 值越小，则说明在隐患治理、风险要素控制等方面仍有进一步提升空间。
+        </div>
+        {% if excluded_rows %}
+          <div class="warn-note">
+            {% set excluded_names = namespace(items=[]) %}
+            {% for row in excluded_rows %}
+              {% if row.company_name %}
+                {% set excluded_names.items = excluded_names.items + [row.company_name] %}
+              {% endif %}
+            {% endfor %}
+            以下企业未进入排名：
+            {% if excluded_names.items %}
+              {{ excluded_names.items | join('、') }}
+            {% else %}
+              存在未命名企业
+            {% endif %}
+            。原因通常是尚未填写隐患信息。
+          </div>
+        {% endif %}
+      </section>
+    {% else %}
+      <div class="empty">当前没有可参与画像分析的企业，请先完成安全画像数据录入。</div>
+    {% endif %}
+  </div>
+</body>
+</html>

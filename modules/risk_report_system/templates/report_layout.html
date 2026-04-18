@@ -1,0 +1,384 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>总平面布置 - {{ report.report_name }}</title>
+<style>
+    body { font-family:"Microsoft YaHei", Arial, sans-serif; background:#f2f4f7; padding:30px; }
+    .card { background:#fff; padding:18px 20px; border-radius:8px; box-shadow:0 4px 10px rgba(0,0,0,0.06); }
+    .topbar { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+    .title { font-size:18px; font-weight:700; margin:0; }
+    .meta { margin-top:8px; color:#666; font-size:13px; line-height:1.6; }
+    .btn { background:#409eff; color:#fff; border:none; padding:8px 14px; border-radius:4px; cursor:pointer; font-size:14px; }
+    .btn:disabled { background:#a0cfff; cursor:not-allowed; }
+    .btn-secondary { background:#999; }
+    .error { margin-top:10px; font-size:13px; color:#e74c3c; display:none; }
+    .ok { margin-top:10px; font-size:13px; color:#2e7d32; display:none; }
+    .lock { color:#e67e22; font-weight:600; }
+    .form-row { display:flex; gap:10px; margin-top:12px; }
+    .form-row label { width:120px; font-size:14px; color:#333; }
+    .form-row input, .form-row textarea {
+        flex:1;
+        border:1px solid #ddd;
+        border-radius:4px;
+        padding:8px;
+        font-size:14px;
+        outline:none;
+    }
+    textarea { min-height:90px; resize:vertical; }
+    .template-text {
+        margin-top: 12px;
+        background: #fafafa;
+        padding: 10px;
+        border-radius: 4px;
+        font-size: 14px;
+        line-height: 1.7;
+        white-space: pre-line;
+    }
+    .image-block { margin-top:16px; }
+    .image-block input[type="file"] { display:block; margin-top:6px; }
+    .image-preview { margin-top:8px; }
+    .image-preview img {
+        max-width:100%;
+        max-height:320px;
+        object-fit:contain;
+        border:1px solid #eee;
+        border-radius:4px;
+    }
+    .image-caption {
+        margin-top:8px;
+        text-align:center;
+        color:#333;
+        font-size:14px;
+    }
+    .page-nav {
+        margin-top: 16px;
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 10px;
+    }
+    .page-nav select {
+        padding: 6px 8px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        font-size: 14px;
+        background: #fff;
+    }
+</style>
+</head>
+<body>
+
+<div class="card">
+    <div class="topbar">
+        <div>
+            <p class="title">2.2.1 总平面布置：{{ report.report_name }}</p>
+            <div class="meta">
+                项目：{{ report.project_name }}<br>
+                状态：<span id="statusText">{{ report.status }}</span>
+                <span id="lockHint" class="lock" style="display:none;">（已锁定，仅可查看）</span>
+            </div>
+        </div>
+        <div>
+            <button id="downloadBtn" class="btn btn-secondary" onclick="downloadReport()" style="display:none;">下载Word</button>
+            <button id="exportBtn" class="btn btn-secondary" onclick="exportDocx()" style="display:none;">导出Word</button>
+        </div>
+    </div>
+
+    <div id="err" class="error"></div>
+    <div id="ok" class="ok"></div>
+
+    <div class="form-row">
+        <label>东临</label>
+        <input id="layout_east" placeholder="请输入东侧邻边">
+    </div>
+    <div class="form-row">
+        <label>南临</label>
+        <input id="layout_south" placeholder="请输入南侧邻边">
+    </div>
+    <div class="form-row">
+        <label>西邻</label>
+        <input id="layout_west" placeholder="请输入西侧邻边">
+    </div>
+    <div class="form-row">
+        <label>北邻</label>
+        <input id="layout_north" placeholder="请输入北侧邻边">
+    </div>
+    <div class="form-row">
+        <label>周边交通</label>
+        <textarea id="layout_traffic" placeholder="请输入周边交通描述"></textarea>
+    </div>
+
+    <div class="template-text" id="layoutText">
+        <strong>模板：</strong>
+        <span id="layoutPreview"></span>
+    </div>
+
+    <div class="image-block">
+        <input id="image1" type="file" accept=".png,.jpg,.jpeg" multiple>
+        <button id="upload1Btn" class="btn btn-secondary" onclick="uploadImage(1)">上传图片</button>
+        <button id="delete1Btn" class="btn btn-secondary" onclick="deleteImage(1)">删除图片</button>
+        <div class="image-preview" id="preview1"></div>
+        <div class="image-caption">园区周边情况示意图（图2.2-1）</div>
+    </div>
+
+    <div class="image-block">
+        <input id="image2" type="file" accept=".png,.jpg,.jpeg">
+        <button id="upload2Btn" class="btn btn-secondary" onclick="uploadImage(2)">上传图片</button>
+        <button id="delete2Btn" class="btn btn-secondary" onclick="deleteImage(2)">删除图片</button>
+        <div class="image-preview" id="preview2"></div>
+        <div class="image-caption">平面布置详见图（图2.2-2）</div>
+    </div>
+
+    <div class="page-nav">
+        <button id="saveBtn" class="btn" onclick="saveContent()">保存</button>
+        <a class="btn btn-secondary" href="{{ page_flow[current_page-2].url if current_page > 1 else 'javascript:void(0)' }}">上一页</a>
+        <select id="pageSelect">
+            {% for p in page_flow %}
+                <option value="{{ p.url }}" {% if p.no == current_page %}selected{% endif %}>{{ p.no }}</option>
+            {% endfor %}
+        </select>
+        <a class="btn btn-secondary" href="{{ page_flow[current_page].url if current_page < page_flow|length else 'javascript:void(0)' }}">下一页</a>
+    </div>
+</div>
+
+<script>
+const reportId = {{ report.id }};
+const saveBtn = document.getElementById("saveBtn");
+const downloadBtn = document.getElementById("downloadBtn");
+const exportBtn = document.getElementById("exportBtn");
+const errEl = document.getElementById("err");
+const okEl = document.getElementById("ok");
+const statusText = document.getElementById("statusText");
+const lockHint = document.getElementById("lockHint");
+const pageSelect = document.getElementById("pageSelect");
+
+const eastEl = document.getElementById("layout_east");
+const southEl = document.getElementById("layout_south");
+const westEl = document.getElementById("layout_west");
+const northEl = document.getElementById("layout_north");
+const trafficEl = document.getElementById("layout_traffic");
+const previewEl = document.getElementById("layoutPreview");
+
+function showErr(msg) {
+    errEl.innerText = msg;
+    errEl.style.display = "block";
+    okEl.style.display = "none";
+}
+function showOk(msg) {
+    okEl.innerText = msg;
+    okEl.style.display = "block";
+    errEl.style.display = "none";
+}
+
+function setLocked(locked) {
+    saveBtn.disabled = locked;
+    lockHint.style.display = locked ? "inline" : "none";
+    const inputs = document.querySelectorAll("input, textarea");
+    inputs.forEach(i => i.disabled = locked);
+    document.getElementById("upload1Btn").disabled = locked;
+    document.getElementById("upload2Btn").disabled = locked;
+    document.getElementById("delete1Btn").disabled = locked;
+    document.getElementById("delete2Btn").disabled = locked;
+}
+
+function setDownloadable(status) {
+    const downloadable = status && status !== "draft";
+    downloadBtn.style.display = downloadable ? "inline-block" : "none";
+    downloadBtn.disabled = !downloadable;
+}
+
+function setExportable(status) {
+    const exportable = status && status !== "draft";
+    exportBtn.style.display = exportable ? "inline-block" : "none";
+    exportBtn.disabled = !exportable;
+}
+
+if (pageSelect) {
+    pageSelect.addEventListener("change", function () {
+        window.location.href = this.value;
+    });
+}
+
+function updatePreview() {
+    const east = eastEl.value.trim() || "____";
+    const south = southEl.value.trim() || "____";
+    const west = westEl.value.trim() || "____";
+    const north = northEl.value.trim() || "____";
+    const traffic = trafficEl.value.trim() || "____";
+    previewEl.innerText = `\n\n园区东临${east}，南临${south}，西邻${west}，北邻${north}。周边交通${traffic}。园区周边情况示意图见图2.2-1，平面布置详见图2.2-2。`;
+}
+
+eastEl.addEventListener("input", updatePreview);
+southEl.addEventListener("input", updatePreview);
+westEl.addEventListener("input", updatePreview);
+northEl.addEventListener("input", updatePreview);
+trafficEl.addEventListener("input", updatePreview);
+
+function loadContent() {
+    fetch(`/report/${reportId}/content`, {
+        method: "GET",
+        credentials: "same-origin"
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (!d.success) {
+            showErr(d.msg || "加载失败");
+            return;
+        }
+        statusText.innerText = d.status || "";
+        setLocked(d.status !== "draft");
+        setDownloadable(d.status);
+        setExportable(d.status);
+
+        const data = d.data || {};
+        eastEl.value = data["layout_east"] || "";
+        southEl.value = data["layout_south"] || "";
+        westEl.value = data["layout_west"] || "";
+        northEl.value = data["layout_north"] || "";
+        trafficEl.value = data["layout_traffic"] || "";
+        updatePreview();
+
+        const img1 = data["layout_image_1"];
+        const img2 = data["layout_image_2"];
+        renderPreview(1, img1 ? `/uploads/${img1}` : "");
+        renderPreview(2, img2 ? `/uploads/${img2}` : "");
+    })
+    .catch(() => showErr("服务器异常，请稍后再试"));
+}
+
+function renderPreview(slot, url) {
+    const el = document.getElementById(`preview${slot}`);
+    if (!url) {
+        el.innerHTML = "";
+        return;
+    }
+    el.innerHTML = `<img src="${url}" alt="图${slot}">`;
+}
+
+function clearPreview(slot) {
+    const el = document.getElementById(`preview${slot}`);
+    el.innerHTML = "";
+}
+
+async function uploadSingle(slot, file) {
+    const form = new FormData();
+    form.append("slot", String(slot));
+    form.append("file", file);
+
+    const r = await fetch(`/report/${reportId}/layout/upload`, {
+        method: "POST",
+        credentials: "same-origin",
+        body: form
+    });
+    const d = await r.json();
+    if (!d.success) throw new Error(d.msg || "上传失败");
+    renderPreview(slot, d.url);
+}
+
+async function uploadImage(slot) {
+    if (saveBtn.disabled) return;
+    const input = document.getElementById(slot === 1 ? "image1" : "image2");
+    const files = input.files;
+    if (!files || !files.length) {
+        showErr("请选择要上传的图片");
+        return;
+    }
+
+    try {
+        if (slot === 1 && files.length > 1) {
+            if (files.length > 2) {
+                showErr("最多选择2张图片");
+                return;
+            }
+            await uploadSingle(1, files[0]);
+            if (files[1]) await uploadSingle(2, files[1]);
+            showOk("上传成功");
+            return;
+        }
+
+        if (slot === 2 && files.length > 1) {
+            showErr("此处只能上传1张图片");
+            return;
+        }
+
+        await uploadSingle(slot, files[0]);
+        showOk("上传成功");
+    } catch (err) {
+        showErr(err.message || "上传失败");
+    }
+}
+
+function deleteImage(slot) {
+    if (saveBtn.disabled) return;
+    fetch(`/report/${reportId}/layout/delete`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ slot })
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (!d.success) {
+            showErr(d.msg || "删除失败");
+            return;
+        }
+        clearPreview(slot);
+        showOk("删除成功");
+    })
+    .catch(() => showErr("服务器异常，请稍后再试"));
+}
+function downloadReport() {
+    if (downloadBtn.disabled) return;
+    window.location.href = `/report/${reportId}/export/docx`;
+}
+
+function exportDocx() {
+    if (exportBtn.disabled) return;
+    window.location.href = `/report/${reportId}/export/docx`;
+}
+
+function saveContent() {
+    if (saveBtn.disabled) return;
+    errEl.style.display = "none";
+    okEl.style.display = "none";
+
+    const content = {
+        layout_east: eastEl.value.trim(),
+        layout_south: southEl.value.trim(),
+        layout_west: westEl.value.trim(),
+        layout_north: northEl.value.trim(),
+        layout_traffic: trafficEl.value.trim()
+    };
+
+    saveBtn.disabled = true;
+    const old = saveBtn.innerText;
+    saveBtn.innerText = "保存中...";
+
+    fetch(`/report/${reportId}/content`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ content })
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (d.success) showOk(`保存成功（${d.saved || 0} 项）`);
+        else showErr(d.msg || "保存失败");
+        loadContent();
+    })
+    .catch(() => showErr("服务器异常，请稍后再试"))
+    .finally(() => {
+        saveBtn.disabled = false;
+        saveBtn.innerText = old;
+    });
+}
+
+loadContent();
+
+
+</script>
+
+</body>
+</html>
+

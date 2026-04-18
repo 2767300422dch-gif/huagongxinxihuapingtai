@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>设备设施填写 - {{ report.report_name }}</title>
+<style>
+    body { font-family:"Microsoft YaHei", Arial, sans-serif; background:#f2f4f7; padding:30px; }
+    .card { background:#fff; padding:18px 20px; border-radius:8px; box-shadow:0 4px 10px rgba(0,0,0,0.06); }
+    .topbar { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+    .title { font-size:18px; font-weight:700; margin:0; }
+    .meta { margin-top:8px; color:#666; font-size:13px; line-height:1.6; }
+    .btn { background:#409eff; color:#fff; border:none; padding:8px 14px; border-radius:4px; cursor:pointer; font-size:14px; }
+    .btn:disabled { background:#a0cfff; cursor:not-allowed; }
+    .btn-secondary { background:#999; }
+    .error { margin-top:10px; font-size:13px; color:#e74c3c; display:none; }
+    .ok { margin-top:10px; font-size:13px; color:#2e7d32; display:none; }
+    .lock { color:#e67e22; font-weight:600; }
+    .section { margin-top:16px; }
+    .section-title { font-weight:700; margin-bottom:6px; }
+    table {
+        width:100%;
+        border-collapse:collapse;
+        background:#fff;
+    }
+    th, td {
+        border:1px solid #333;
+        padding:8px;
+        text-align:center;
+        font-size:14px;
+    }
+    input {
+        width:100%;
+        box-sizing:border-box;
+        border:none;
+        outline:none;
+        padding:6px 4px;
+        font-size:14px;
+        background:transparent;
+    }
+    .controls { margin:8px 0 12px; display:flex; gap:10px; }
+    .page-nav {
+        margin-top: 16px;
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 10px;
+    }
+    .page-nav select {
+        padding: 6px 8px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        font-size: 14px;
+        background: #fff;
+    }
+</style>
+</head>
+<body>
+
+<div class="card">
+    <div class="topbar">
+        <div>
+            <p class="title">2.4 设备设施（填写）：{{ report.report_name }}</p>
+            <div class="meta">
+                项目：{{ report.project_name }}<br>
+                状态：<span id="statusText">{{ report.status }}</span>
+                <span id="lockHint" class="lock" style="display:none;">（已锁定，仅可查看）</span>
+            </div>
+        </div>
+        <div>
+            <button id="downloadBtn" class="btn btn-secondary" onclick="downloadReport()" style="display:none;">下载Word</button>
+            <button id="exportBtn" class="btn btn-secondary" onclick="exportDocx()" style="display:none;">导出Word</button>
+        </div>
+    </div>
+
+    <div id="err" class="error"></div>
+    <div id="ok" class="ok"></div>
+
+    <div id="equipmentContainer"></div>
+
+    <div class="page-nav">
+        <button id="saveBtn" class="btn" onclick="saveContent()">保存</button>
+        <a class="btn btn-secondary" href="{{ page_flow[current_page-2].url if current_page > 1 else 'javascript:void(0)' }}">上一页</a>
+        <select id="pageSelect">
+            {% for p in page_flow %}
+                <option value="{{ p.url }}" {% if p.no == current_page %}selected{% endif %}>{{ p.no }}</option>
+            {% endfor %}
+        </select>
+        <a class="btn btn-secondary" href="{{ page_flow[current_page].url if current_page < page_flow|length else 'javascript:void(0)' }}">下一页</a>
+    </div>
+</div>
+
+<script>
+const reportId = {{ report.id }};
+const saveBtn = document.getElementById("saveBtn");
+const downloadBtn = document.getElementById("downloadBtn");
+const exportBtn = document.getElementById("exportBtn");
+const errEl = document.getElementById("err");
+const okEl = document.getElementById("ok");
+const statusText = document.getElementById("statusText");
+const lockHint = document.getElementById("lockHint");
+const container = document.getElementById("equipmentContainer");
+const pageSelect = document.getElementById("pageSelect");
+
+const categories = [
+    { key: "equip_fire", label: "消防系统设施设备", required: true },
+    { key: "equip_power", label: "电力系统设施设备", required: true },
+    { key: "equip_special", label: "特种设备" },
+    { key: "equip_gas", label: "燃气设施设备" },
+    { key: "equip_safety", label: "安全防护设施设备" },
+    { key: "equip_health", label: "卫生设施设备" },
+    { key: "equip_environment", label: "环保设施设备" },
+    { key: "equip_security", label: "治安保卫设施设备" },
+    { key: "equip_road", label: "道路设施设备" },
+    { key: "equip_parking", label: "停车区域设施设备" }
+];
+
+function showErr(msg) {
+    errEl.innerText = msg;
+    errEl.style.display = "block";
+    okEl.style.display = "none";
+}
+function showOk(msg) {
+    okEl.innerText = msg;
+    okEl.style.display = "block";
+    errEl.style.display = "none";
+}
+
+function setLocked(locked) {
+    saveBtn.disabled = locked;
+    lockHint.style.display = locked ? "inline" : "none";
+    const inputs = container.querySelectorAll("input");
+    inputs.forEach(i => i.disabled = locked);
+    const btns = container.querySelectorAll("button");
+    btns.forEach(b => b.disabled = locked);
+}
+
+function setDownloadable(status) {
+    const downloadable = status && status !== "draft";
+    downloadBtn.style.display = downloadable ? "inline-block" : "none";
+    downloadBtn.disabled = !downloadable;
+}
+
+function setExportable(status) {
+    const exportable = status && status !== "draft";
+    exportBtn.style.display = exportable ? "inline-block" : "none";
+    exportBtn.disabled = !exportable;
+}
+
+if (pageSelect) {
+    pageSelect.addEventListener("change", function () {
+        window.location.href = this.value;
+    });
+}
+
+function createTable(category, rows) {
+    const section = document.createElement("div");
+    section.className = "section";
+    section.dataset.key = category.key;
+
+    const title = document.createElement("div");
+    title.className = "section-title";
+    title.textContent = category.label;
+    section.appendChild(title);
+
+    const table = document.createElement("table");
+    table.innerHTML = `
+        <thead>
+            <tr>
+                <th style="width:8%;">序号</th>
+                <th style="width:42%;">设备设施名称</th>
+                <th style="width:35%;">布置区域</th>
+                <th style="width:15%;">数量</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    `;
+    const tbody = table.querySelector("tbody");
+    rows.forEach(r => addRow(tbody, r));
+    section.appendChild(table);
+
+    const controls = document.createElement("div");
+    controls.className = "controls";
+    const addBtn = document.createElement("button");
+    addBtn.className = "btn btn-secondary";
+    addBtn.textContent = "+ 添加设备";
+    addBtn.addEventListener("click", () => {
+        addRow(tbody, { name: "", area: "", count: "" });
+        refreshIndex(tbody);
+    });
+    const removeBtn = document.createElement("button");
+    removeBtn.className = "btn btn-secondary";
+    removeBtn.textContent = "- 删除设备";
+    removeBtn.addEventListener("click", () => {
+        if (tbody.children.length <= 1) return;
+        tbody.removeChild(tbody.lastElementChild);
+        refreshIndex(tbody);
+    });
+    controls.appendChild(addBtn);
+    controls.appendChild(removeBtn);
+    section.appendChild(controls);
+
+    container.appendChild(section);
+}
+
+function addRow(tbody, data) {
+    const row = document.createElement("tr");
+    row.innerHTML = `
+        <td></td>
+        <td><input value="${data?.name || ""}"></td>
+        <td><input value="${data?.area || ""}"></td>
+        <td><input value="${data?.count || ""}"></td>
+    `;
+    tbody.appendChild(row);
+    refreshIndex(tbody);
+}
+
+function refreshIndex(tbody) {
+    Array.from(tbody.children).forEach((row, i) => {
+        row.children[0].innerText = i + 1;
+    });
+}
+
+function getRows(tbody) {
+    return Array.from(tbody.children).map(row => {
+        const inputs = row.querySelectorAll("input");
+        return {
+            name: inputs[0].value.trim(),
+            area: inputs[1].value.trim(),
+            count: inputs[2].value.trim()
+        };
+    });
+}
+
+function loadContent() {
+    fetch(`/report/${reportId}/content`, {
+        method: "GET",
+        credentials: "same-origin"
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (!d.success) {
+            showErr(d.msg || "加载失败");
+            return;
+        }
+        statusText.innerText = d.status || "";
+        setDownloadable(d.status);
+        setExportable(d.status);
+
+        const data = d.data || {};
+        let selected = [];
+        if (data["equip_selected"]) {
+            try {
+                selected = JSON.parse(data["equip_selected"]);
+            } catch (_) {
+                selected = [];
+            }
+        }
+
+        container.innerHTML = "";
+        categories.forEach(cat => {
+            if (!cat.required && !selected.includes(cat.key)) return;
+            let rows = [];
+            if (data[cat.key]) {
+                try {
+                    rows = JSON.parse(data[cat.key]);
+                } catch (_) {
+                    rows = [];
+                }
+            }
+            if (!Array.isArray(rows) || rows.length === 0) {
+                rows = [{ name: "", area: "", count: "" }];
+            }
+            createTable(cat, rows);
+        });
+        setLocked(d.status !== "draft");
+    })
+    .catch(() => showErr("服务器异常，请稍后再试"));
+}
+
+function downloadReport() {
+    if (downloadBtn.disabled) return;
+    window.location.href = `/report/${reportId}/export/docx`;
+}
+
+function exportDocx() {
+    if (exportBtn.disabled) return;
+    window.location.href = `/report/${reportId}/export/docx`;
+}
+
+function saveContent() {
+    if (saveBtn.disabled) return;
+    errEl.style.display = "none";
+    okEl.style.display = "none";
+
+    const content = {};
+    container.querySelectorAll(".section").forEach(section => {
+        const key = section.dataset.key;
+        const tbody = section.querySelector("tbody");
+        content[key] = JSON.stringify(getRows(tbody));
+    });
+
+    saveBtn.disabled = true;
+    const old = saveBtn.innerText;
+    saveBtn.innerText = "保存中...";
+
+    fetch(`/report/${reportId}/content`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ content })
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (d.success) showOk(`保存成功（${d.saved || 0} 项）`);
+        else showErr(d.msg || "保存失败");
+        loadContent();
+    })
+    .catch(() => showErr("服务器异常，请稍后再试"))
+    .finally(() => {
+        saveBtn.disabled = false;
+        saveBtn.innerText = old;
+    });
+}
+
+loadContent();
+
+
+</script>
+
+</body>
+</html>

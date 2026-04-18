@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>附件3-1 办公区域单元危险有害因素辨识表（JHA法） - {{ report.report_name }}</title>
+<style>
+    body { font-family:"Microsoft YaHei", Arial, sans-serif; background:#f2f4f7; padding:30px; }
+    .card { background:#fff; padding:18px 20px; border-radius:8px; box-shadow:0 4px 10px rgba(0,0,0,0.06); }
+    .topbar { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+    .title { font-size:18px; font-weight:700; margin:0; }
+    .meta { margin-top:8px; color:#666; font-size:13px; line-height:1.6; }
+    .btn { background:#409eff; color:#fff; border:none; padding:8px 14px; border-radius:4px; cursor:pointer; font-size:14px; text-decoration:none; display:inline-block; }
+    .btn:disabled { background:#a0cfff; cursor:not-allowed; }
+    .btn-secondary { background:#999; }
+    .error { margin-top:10px; font-size:13px; color:#e74c3c; display:none; }
+    .lock { color:#e67e22; font-weight:600; }
+    .section-title { margin:10px 0 6px; font-weight:700; }
+    table { width:100%; border-collapse:collapse; background:#fff; margin-top:10px; }
+    th, td { border:1px solid #333; padding:6px; text-align:center; font-size:13px; vertical-align:top; }
+    td.left { text-align:left; }
+    .page-nav { margin-top: 16px; display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
+    .page-nav select { padding: 6px 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; background: #fff; }
+    .note { font-size:12px; color:#666; margin-top:8px; }
+    .disabled-hint { margin-top:10px; padding:10px; background:#fff7e6; border:1px solid #ffd591; color:#ad6800; display:none; }
+</style>
+</head>
+<body>
+
+<div class="card">
+    <div class="topbar">
+        <div>
+            <p class="title">附件3：危险有害因素辨识（JHA法）</p>
+            <div class="meta">
+                项目：{{ report.project_name }}<br>
+                状态：<span id="statusText">{{ report.status }}</span>
+                <span id="lockHint" class="lock" style="display:none;">（已锁定，仅可查看）</span>
+            </div>
+        </div>
+        <div>
+            <button id="downloadBtn" class="btn btn-secondary" onclick="downloadReport()" style="display:none;">下载Word</button>
+            <button id="exportBtn" class="btn btn-secondary" onclick="exportDocx()" style="display:none;">导出Word</button>
+        </div>
+    </div>
+
+    <div class="section-title">附件3-1 办公区域单元危险有害因素辨识表（JHA法）</div>
+    <div class="note">说明：作业活动由 3.3 办公区域子单元自动匹配生成，后 3 列按固定内容展示。</div>
+    <div id="disabledHint" class="disabled-hint">未在 3.3 作业单元划分中选择“办公区域”，本页不显示辨识表。</div>
+
+    <table id="hazardTable">
+        <thead>
+            <tr>
+                <th style="width:5%;">序号</th>
+                <th style="width:16%;">作业活动</th>
+                <th style="width:25%;">危险有害因素</th>
+                <th style="width:37%;">人的不安全行为</th>
+                <th style="width:17%;">可能导致的事故类别</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+
+    <div id="err" class="error"></div>
+
+    <div class="page-nav">
+        <a class="btn btn-secondary" href="{{ page_flow[current_page-2].url if current_page > 1 else 'javascript:void(0)' }}">上一页</a>
+        <select id="pageSelect">
+            {% for p in page_flow %}
+                <option value="{{ p.url }}" {% if p.no == current_page %}selected{% endif %}>{{ p.no }}</option>
+            {% endfor %}
+        </select>
+        <a class="btn btn-secondary" href="{{ page_flow[current_page].url if current_page < page_flow|length else 'javascript:void(0)' }}">下一页</a>
+    </div>
+</div>
+
+<script>
+const reportId = {{ report.id }};
+const statusText = document.getElementById("statusText");
+const lockHint = document.getElementById("lockHint");
+const downloadBtn = document.getElementById("downloadBtn");
+const exportBtn = document.getElementById("exportBtn");
+const pageSelect = document.getElementById("pageSelect");
+const errEl = document.getElementById("err");
+const tbody = document.querySelector("#hazardTable tbody");
+const tableEl = document.getElementById("hazardTable");
+const disabledHint = document.getElementById("disabledHint");
+const ROWS = {{ hazard_rows | safe }};
+const OFFICE_DEFAULT = ["公司办公", "物业办公", "电气设备使用", "办公楼电梯", "保洁"];
+
+function showErr(msg) {
+    errEl.innerText = msg;
+    errEl.style.display = "block";
+}
+
+function setDownloadable(status) {
+    const downloadable = status && status !== "draft";
+    downloadBtn.style.display = downloadable ? "inline-block" : "none";
+    downloadBtn.disabled = !downloadable;
+}
+
+function setExportable(status) {
+    const exportable = status && status !== "draft";
+    exportBtn.style.display = exportable ? "inline-block" : "none";
+    exportBtn.disabled = !exportable;
+}
+
+if (pageSelect) {
+    pageSelect.addEventListener("change", function () {
+        window.location.href = this.value;
+    });
+}
+
+function parseList(val) {
+    if (!val) return [];
+    try { return JSON.parse(val) || []; } catch (_) { return []; }
+}
+
+function buildRows(data) {
+    const selectedUnits = parseList(data.work_unit_selected);
+    if (!selectedUnits.includes("office")) return [];
+
+    let officeSelected = parseList(data.work_unit_office_left_selected);
+    if (!officeSelected.length) {
+        officeSelected = OFFICE_DEFAULT.slice();
+    }
+    const selectedSet = new Set(officeSelected);
+
+    const condMap = {
+        always_if_office: true,
+        office_basic: selectedSet.has("公司办公") || selectedSet.has("物业办公"),
+        office_cleaning: selectedSet.has("保洁"),
+        office_electric: selectedSet.has("电气设备使用"),
+        office_elevator: selectedSet.has("办公楼电梯") || selectedSet.has("电梯")
+    };
+
+    return ROWS.filter(r => condMap[r.cond] === true);
+}
+
+function renderTable(rows) {
+    tbody.innerHTML = "";
+    rows.forEach((row, idx) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+            <td>${idx + 1}</td>
+            <td>${row.activity || ""}</td>
+            <td class="left">${(row.hazard || "").replaceAll("\n", "<br>")}</td>
+            <td class="left">${(row.unsafe_behavior || "").replaceAll("\n", "<br>")}</td>
+            <td class="left">${(row.accident || "").replaceAll("\n", "<br>")}</td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+function loadContent() {
+    fetch(`/report/${reportId}/content`, { method: "GET", credentials: "same-origin" })
+    .then(r => r.json())
+    .then(d => {
+        if (!d.success) {
+            showErr(d.msg || "加载失败");
+            return;
+        }
+        statusText.innerText = d.status || "";
+        setDownloadable(d.status);
+        setExportable(d.status);
+        lockHint.style.display = d.status !== "draft" ? "inline" : "none";
+
+        const rows = buildRows(d.data || {});
+        if (!rows.length) {
+            tableEl.style.display = "none";
+            disabledHint.style.display = "block";
+            return;
+        }
+        tableEl.style.display = "table";
+        disabledHint.style.display = "none";
+        renderTable(rows);
+    })
+    .catch(() => showErr("服务端异常，请稍后再试"));
+}
+
+function downloadReport() {
+    if (downloadBtn.disabled) return;
+    window.location.href = `/report/${reportId}/export/docx`;
+}
+
+function exportDocx() {
+    if (exportBtn.disabled) return;
+    window.location.href = `/report/${reportId}/export/docx`;
+}
+
+loadContent();
+</script>
+
+</body>
+</html>

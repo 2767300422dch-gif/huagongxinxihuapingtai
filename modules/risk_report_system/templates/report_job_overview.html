@@ -1,0 +1,722 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>2.6 主要岗位及作业一览表 - {{ report.report_name }}</title>
+<style>
+    body { font-family:"Microsoft YaHei", Arial, sans-serif; background:#f2f4f7; padding:30px; }
+    .card { background:#fff; padding:18px 20px; border-radius:8px; box-shadow:0 4px 10px rgba(0,0,0,0.06); }
+    .topbar { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+    .title { font-size:18px; font-weight:700; margin:0; }
+    .meta { margin-top:8px; color:#666; font-size:13px; line-height:1.6; }
+    .btn { background:#409eff; color:#fff; border:none; padding:8px 14px; border-radius:4px; cursor:pointer; font-size:14px; }
+    .btn:disabled { background:#a0cfff; cursor:not-allowed; }
+    .btn-secondary { background:#999; }
+    .error { margin-top:10px; font-size:13px; color:#e74c3c; display:none; }
+    .ok { margin-top:10px; font-size:13px; color:#2e7d32; display:none; }
+    .lock { color:#e67e22; font-weight:600; }
+    .section { margin-top:16px; }
+    .section-title { font-weight:700; margin-bottom:6px; }
+    table { width:100%; border-collapse:collapse; background:#fff; }
+    th, td { border:1px solid #333; padding:8px; text-align:center; font-size:14px; }
+    input { width:100%; box-sizing:border-box; border:none; outline:none; padding:6px 4px; font-size:14px; background:transparent; }
+    input[readonly] { color:#666; }
+    .controls { margin:8px 0 12px; display:flex; gap:10px; }
+    .note { margin-top:6px; font-size:12px; color:#666; }
+    .page-nav { margin-top: 16px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .page-nav select { padding: 6px 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; background: #fff; }
+    .nav-right { display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:flex-end; }
+    .preview-mask { position:fixed; inset:0; background:rgba(0,0,0,0.4); display:none; align-items:center; justify-content:center; padding:24px; z-index:1000; }
+    .preview-card { background:#fff; border-radius:8px; padding:18px 20px; max-width:1000px; width:100%; max-height:90vh; overflow:auto; box-shadow:0 10px 30px rgba(0,0,0,0.2); }
+    .preview-title { font-size:16px; font-weight:700; margin-bottom:10px; }
+    .empty-hint { margin-top:12px; font-size:13px; color:#999; }
+</style>
+</head>
+<body>
+
+<div class="card">
+    <div class="topbar">
+        <div>
+            <p class="title">2.6 主要岗位及作业一览表：{{ report.report_name }}</p>
+            <div class="meta">
+                项目：{{ report.project_name }}<br>
+                状态：<span id="statusText">{{ report.status }}</span>
+                <span id="lockHint" class="lock" style="display:none;">（已锁定，仅可查看）</span>
+            </div>
+        </div>
+        <div>
+            <button id="downloadBtn" class="btn btn-secondary" onclick="downloadReport()" style="display:none;">下载Word</button>
+            <button id="exportBtn" class="btn btn-secondary" onclick="exportDocx()" style="display:none;">导出Word</button>
+        </div>
+    </div>
+
+    <div class="note">提示：基础管理不纳入此表。办公区域、食堂、公用工程及辅助设施按 3.3 子单元自动映射“作业活动区域+作业活动内容”。</div>
+
+    <table id="bigTable" style="margin-top:12px; display:none;">
+        <thead>
+            <tr>
+                <th style="width:5%;">序号</th>
+                <th style="width:22%;">作业活动区域</th>
+                <th style="width:28%;">作业活动内容</th>
+                <th style="width:22%;">作业活动部门/岗位</th>
+                <th style="width:22%;">活动频率</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+
+    <div id="rowControls" class="controls" style="display:none;">
+        <select id="areaSelect" style="min-width:180px; padding:6px 8px; border:1px solid #ddd; border-radius:4px; font-size:14px;">
+        </select>
+        <button class="btn btn-secondary" id="addRowBtn">+ 添加行</button>
+        <button class="btn btn-secondary" id="removeRowBtn">- 删除行</button>
+    </div>
+
+    <div id="tablesContainer" style="display:none;"></div>
+    <div id="emptyHint" class="empty-hint" style="display:none;">请先在 3.3 作业单元划分情况中选择作业单元与子单元。</div>
+
+    <div id="err" class="error"></div>
+    <div id="ok" class="ok"></div>
+
+    <div class="page-nav">
+        <div class="nav-left">
+            <button id="previewBtn" class="btn btn-secondary">预览</button>
+        </div>
+        <div class="nav-right">
+            <button id="saveBtn" class="btn" onclick="saveContent()">保存</button>
+            <a class="btn btn-secondary" href="{{ page_flow[current_page-2].url if current_page > 1 else 'javascript:void(0)' }}">上一页</a>
+            <select id="pageSelect">
+                {% for p in page_flow %}
+                    <option value="{{ p.url }}" {% if p.no == current_page %}selected{% endif %}>{{ p.no }}</option>
+                {% endfor %}
+            </select>
+            <a class="btn btn-secondary" href="{{ page_flow[current_page].url if current_page < page_flow|length else 'javascript:void(0)' }}">下一页</a>
+        </div>
+    </div>
+</div>
+
+<div id="previewMask" class="preview-mask">
+    <div class="preview-card" id="previewCard">
+        <div class="preview-title">主要岗位及作业一览表预览</div>
+        <div id="previewBody"></div>
+    </div>
+</div>
+
+<script>
+const reportId = {{ report.id }};
+const saveBtn = document.getElementById("saveBtn");
+const downloadBtn = document.getElementById("downloadBtn");
+const exportBtn = document.getElementById("exportBtn");
+const errEl = document.getElementById("err");
+const okEl = document.getElementById("ok");
+const statusText = document.getElementById("statusText");
+const lockHint = document.getElementById("lockHint");
+const tablesContainer = document.getElementById("tablesContainer");
+const bigTable = document.getElementById("bigTable");
+const bigTbody = bigTable.querySelector("tbody");
+const rowControls = document.getElementById("rowControls");
+const areaSelect = document.getElementById("areaSelect");
+const addRowBtn = document.getElementById("addRowBtn");
+const removeRowBtn = document.getElementById("removeRowBtn");
+const pageSelect = document.getElementById("pageSelect");
+const previewBtn = document.getElementById("previewBtn");
+const previewMask = document.getElementById("previewMask");
+const previewBody = document.getElementById("previewBody");
+const emptyHint = document.getElementById("emptyHint");
+
+const UNIT_CONFIG = {
+    office: {
+        label: "办公区域",
+        leftItems: ["公司办公", "物业办公", "电气设备使用", "办公楼电梯", "保洁"],
+        leftSelectedKey: "work_unit_office_left_selected",
+        leftCustomKey: "work_unit_office_left_custom"
+    },
+    canteen: {
+        label: "食堂",
+        leftItems: ["厨房", "隔油机房（油水分离）", "隔油池"],
+        leftSelectedKey: "work_unit_canteen_left_selected"
+    },
+    utility: {
+        label: "公用工程及辅助设施",
+        leftItems: [
+            "消防控制室", "消防水泵房", "生活水泵房", "排污泵房", "风机房", "高压配电室", "弱电机房",
+            "电梯", "电梯机房", "锅炉房", "空调机组", "建筑物巡查", "工程巡查", "防火巡查", "检维修",
+            "动火作业", "临时用电作业", "地库", "园区绿化区域", "生活水箱", "集水井", "吊装作业", "高处作业"
+        ],
+        leftSelectedKey: "work_unit_utility_left_selected"
+    },
+    tenant: {
+        label: "租户",
+        leftItems: [
+            "租户燃气使用", "隔油池清捞", "脱排油烟机清洗", "定期安全检查", "检维修", "公寓", "商铺",
+            "二次装修作业（动火、高处、临时用电、吊装）"
+        ],
+        leftSelectedKey: "work_unit_tenant_left_selected"
+    }
+};
+
+let dataCache = {};
+let tables = [];
+const OFFICE_AREA_NAME = "办公区域";
+const OFFICE_SUBUNITS = ["公司办公", "物业办公", "电气设备使用", "办公楼电梯", "保洁"];
+const CANTEEN_AREA_MAPPING = {
+    "厨房": { area: "食堂厨房", defaults: ["燃气使用", "油烟管道清洗"] },
+    "隔油机房（油水分离）": { area: "隔油机房", defaults: ["隔油机处理"] },
+    "隔油机房": { area: "隔油机房", defaults: ["隔油机处理"] },
+    "隔油池": { area: "隔油池", defaults: ["隔油池清捞"] }
+};
+const UTILITY_MANDATORY = [
+    { area: "园区各区域", contents: ["消防设施维保", "消防设施测试、操作"] },
+    { area: "园区公共区域", contents: ["卫生保洁"] }
+];
+
+function showErr(msg) {
+    errEl.innerText = msg;
+    errEl.style.display = "block";
+    okEl.style.display = "none";
+}
+function showOk(msg) {
+    okEl.innerText = msg;
+    okEl.style.display = "block";
+    errEl.style.display = "none";
+}
+
+function setLocked(locked) {
+    saveBtn.disabled = locked;
+    lockHint.style.display = locked ? "inline" : "none";
+    const inputs = tablesContainer.querySelectorAll("input, button");
+    inputs.forEach(i => i.disabled = locked);
+    previewBtn.disabled = locked && tables.length === 0;
+}
+
+function setDownloadable(status) {
+    const downloadable = status && status !== "draft";
+    downloadBtn.style.display = downloadable ? "inline-block" : "none";
+    downloadBtn.disabled = !downloadable;
+}
+
+function setExportable(status) {
+    const exportable = status && status !== "draft";
+    exportBtn.style.display = exportable ? "inline-block" : "none";
+    exportBtn.disabled = !exportable;
+}
+
+if (pageSelect) {
+    pageSelect.addEventListener("change", function () {
+        window.location.href = this.value;
+    });
+}
+
+function parseList(val) {
+    if (!val) return [];
+    try {
+        const parsed = JSON.parse(val);
+        return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+        return [];
+    }
+}
+
+function parseTables(val) {
+    if (!val) return [];
+    try {
+        const parsed = JSON.parse(val);
+        return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+        return [];
+    }
+}
+
+function buildAreaDefs() {
+    const selectedUnits = parseList(dataCache.work_unit_selected);
+    const areaDefs = [];
+    const areaMap = {};
+    const pushArea = (area, defaultRows = [], legacyAreas = []) => {
+        if (!area) return;
+        if (!areaMap[area]) {
+            areaMap[area] = { area, defaultRows: [], legacyAreas: [] };
+            areaDefs.push(areaMap[area]);
+        }
+        const def = areaMap[area];
+        defaultRows.forEach(row => {
+            if (!row) return;
+            const content = (row.content || "").trim();
+            const exists = def.defaultRows.some(r => (r.content || "").trim() === content);
+            if (!exists) {
+                def.defaultRows.push({
+                    area: row.area || area,
+                    content: row.content || "",
+                    department: row.department || "",
+                    frequency: row.frequency || ""
+                });
+            }
+        });
+        legacyAreas.forEach(name => {
+            if (name && !def.legacyAreas.includes(name)) def.legacyAreas.push(name);
+        });
+    };
+
+    selectedUnits.forEach(key => {
+        if (key === "base") return;
+        const cfg = UNIT_CONFIG[key];
+        if (!cfg) return;
+
+        let selectedLeft = parseList(dataCache[cfg.leftSelectedKey]);
+        if (key === "office") {
+            const custom = parseList(dataCache[cfg.leftCustomKey]);
+            const all = cfg.leftItems.concat(custom);
+            if (selectedLeft.length === 0) selectedLeft = all;
+            const officeDefaults = selectedLeft.map(item => ({
+                area: OFFICE_AREA_NAME,
+                content: item,
+                department: "",
+                frequency: ""
+            }));
+            pushArea(OFFICE_AREA_NAME, officeDefaults.length ? officeDefaults : [{
+                area: OFFICE_AREA_NAME,
+                content: "",
+                department: "",
+                frequency: ""
+            }], OFFICE_SUBUNITS);
+            return;
+        }
+        if (key === "canteen") {
+            if (selectedLeft.length === 0) selectedLeft = cfg.leftItems;
+            selectedLeft.forEach(item => {
+                const mapped = CANTEEN_AREA_MAPPING[item];
+                if (!mapped) return;
+                const defaults = (mapped.defaults || []).map(content => ({
+                    area: mapped.area,
+                    content,
+                    department: "",
+                    frequency: ""
+                }));
+                const legacyAreas = [item];
+                if (mapped.area === "隔油机房") {
+                    legacyAreas.push("隔油机房（油水分离）", "隔油机房");
+                }
+                pushArea(mapped.area, defaults, legacyAreas);
+            });
+            return;
+        }
+        if (key === "utility") {
+            const utilityLegacyAllowed = new Set(cfg.leftItems.concat(["配电室", "动火", "临时用电等危险作业"]));
+            selectedLeft = selectedLeft.filter(item => item && item !== "二次装修管理" && utilityLegacyAllowed.has(item));
+            if (selectedLeft.length === 0) selectedLeft = cfg.leftItems;
+            const selectedSet = new Set(selectedLeft);
+            const handled = new Set();
+
+            UTILITY_MANDATORY.forEach(item => {
+                pushArea(
+                    item.area,
+                    item.contents.map(content => ({ area: item.area, content, department: "", frequency: "" }))
+                );
+            });
+
+            if (selectedSet.has("消防控制室")) {
+                handled.add("消防控制室");
+                pushArea("消防控制室", [{ area: "消防控制室", content: "消防和治安情况监控", department: "", frequency: "" }], ["消防控制室"]);
+            }
+            if (selectedSet.has("消防水泵房")) {
+                handled.add("消防水泵房");
+                pushArea("消防水泵房", [
+                    { area: "消防水泵房", content: "泵房设备操作", department: "", frequency: "" },
+                    { area: "消防水泵房", content: "消防测试", department: "", frequency: "" },
+                    { area: "消防水泵房", content: "巡查", department: "", frequency: "" }
+                ], ["消防水泵房"]);
+            }
+            if (selectedSet.has("生活水泵房")) {
+                handled.add("生活水泵房");
+                pushArea("生活水泵房", [
+                    { area: "生活水泵房", content: "泵房设备操作", department: "", frequency: "" },
+                    { area: "生活水泵房", content: "巡查", department: "", frequency: "" }
+                ], ["生活水泵房"]);
+            }
+            if (selectedSet.has("排污泵房")) {
+                handled.add("排污泵房");
+                pushArea("排污泵房", [{ area: "排污泵房", content: "排污泵处理", department: "", frequency: "" }], ["排污泵房"]);
+            }
+            if (selectedSet.has("风机房")) {
+                handled.add("风机房");
+                pushArea("风机房", [
+                    { area: "风机房", content: "消防测试", department: "", frequency: "" },
+                    { area: "风机房", content: "巡查", department: "", frequency: "" }
+                ], ["风机房"]);
+            }
+            if (selectedSet.has("高压配电室") || selectedSet.has("配电室")) {
+                handled.add("高压配电室");
+                handled.add("配电室");
+                pushArea("高压配电室", [
+                    { area: "高压配电室", content: "高压停送电操作", department: "", frequency: "" },
+                    { area: "高压配电室", content: "电试", department: "", frequency: "" },
+                    { area: "高压配电室", content: "巡查", department: "", frequency: "" }
+                ], ["高压配电室", "配电室"]);
+            }
+            if (selectedSet.has("弱电机房")) {
+                handled.add("弱电机房");
+                pushArea("弱电机房", [{ area: "弱电机房", content: "弱电维护", department: "", frequency: "" }], ["弱电机房"]);
+            }
+            if (selectedSet.has("电梯")) {
+                handled.add("电梯");
+                pushArea("电梯", [{ area: "电梯", content: "电梯维保", department: "", frequency: "" }], ["电梯"]);
+            }
+            if (selectedSet.has("锅炉房")) {
+                handled.add("锅炉房");
+                pushArea("锅炉房", [
+                    { area: "锅炉房", content: "锅炉房设备操作", department: "", frequency: "" },
+                    { area: "锅炉房", content: "锅炉房设备检维修", department: "", frequency: "" }
+                ], ["锅炉房"]);
+            }
+            if (selectedSet.has("生活水箱")) {
+                handled.add("生活水箱");
+                pushArea("生活水箱", [
+                    { area: "生活水箱", content: "水箱清洗", department: "", frequency: "" },
+                    { area: "生活水箱", content: "水质检测", department: "", frequency: "" }
+                ], ["生活水箱"]);
+            }
+            if (selectedSet.has("集水井")) {
+                handled.add("集水井");
+                pushArea("集水井", [
+                    { area: "集水井", content: "集水井设备维修", department: "", frequency: "" },
+                    { area: "集水井", content: "冲洗", department: "", frequency: "" }
+                ], ["集水井"]);
+            }
+
+            if (selectedSet.has("建筑物巡查")) {
+                handled.add("建筑物巡查");
+                pushArea("园区各区域", [{ area: "园区各区域", content: "建筑物巡查", department: "", frequency: "" }], ["建筑物巡查"]);
+            }
+            if (selectedSet.has("工程巡查")) {
+                handled.add("工程巡查");
+                pushArea("园区各区域", [{ area: "园区各区域", content: "工程巡查", department: "", frequency: "" }], ["工程巡查"]);
+            }
+            if (selectedSet.has("防火巡查")) {
+                handled.add("防火巡查");
+                pushArea("园区各区域", [{ area: "园区各区域", content: "防火巡查", department: "", frequency: "" }], ["防火巡查"]);
+            }
+
+            const sceneArea = "园区公共区域二次装修现场";
+            let needTool = false;
+            if (selectedSet.has("动火作业") || selectedSet.has("动火")) {
+                handled.add("动火作业");
+                handled.add("动火");
+                needTool = true;
+                pushArea(sceneArea, [{ area: sceneArea, content: "动火作业", department: "", frequency: "" }], ["动火作业", "动火"]);
+            }
+            if (selectedSet.has("临时用电作业") || selectedSet.has("临时用电等危险作业")) {
+                handled.add("临时用电作业");
+                handled.add("临时用电等危险作业");
+                needTool = true;
+                pushArea(sceneArea, [{ area: sceneArea, content: "临时用电作业", department: "", frequency: "" }], ["临时用电作业", "临时用电等危险作业"]);
+            }
+            if (selectedSet.has("吊装作业")) {
+                handled.add("吊装作业");
+                pushArea(sceneArea, [{ area: sceneArea, content: "吊装作业", department: "", frequency: "" }], ["吊装作业"]);
+            }
+            if (selectedSet.has("高处作业")) {
+                handled.add("高处作业");
+                pushArea(sceneArea, [{ area: sceneArea, content: "高处作业", department: "", frequency: "" }], ["高处作业"]);
+            }
+            if (needTool) {
+                pushArea(sceneArea, [{ area: sceneArea, content: "电动工具的使用", department: "", frequency: "" }]);
+            }
+
+            if (selectedSet.has("检维修")) {
+                handled.add("检维修");
+                pushArea("园区公共区域", [{ area: "园区公共区域", content: "一般维修作业", department: "", frequency: "" }], ["检维修"]);
+            }
+            if (selectedSet.has("园区绿化区域")) {
+                handled.add("园区绿化区域");
+                pushArea("园区公共区域", [
+                    { area: "园区公共区域", content: "灭虫害", department: "", frequency: "" },
+                    { area: "园区公共区域", content: "绿化养护", department: "", frequency: "" }
+                ], ["园区绿化区域"]);
+            }
+
+            selectedLeft.forEach(item => {
+                if (handled.has(item)) return;
+                pushArea(item, [{ area: item, content: "", department: "", frequency: "" }], [item]);
+            });
+            return;
+        }
+        if (selectedLeft.length === 0) {
+            selectedLeft = cfg.leftItems;
+        }
+        selectedLeft.forEach(item => pushArea(item, [{
+            area: item,
+            content: "",
+            department: "",
+            frequency: ""
+        }], [item]));
+    });
+    return areaDefs;
+}
+
+function addRow(tbody, data, areaName) {
+    const row = document.createElement("tr");
+    row.innerHTML = `
+        <td></td>
+        <td><input value="${data?.area || areaName || ""}" readonly></td>
+        <td><input value="${data?.content || ""}"></td>
+        <td><input value="${data?.department || ""}"></td>
+        <td><input value="${data?.frequency || ""}"></td>
+    `;
+    tbody.appendChild(row);
+    refreshIndex(tbody);
+}
+
+function refreshIndex(tbody) {
+    Array.from(tbody.children).forEach((row, i) => {
+        row.children[0].innerText = i + 1;
+    });
+}
+
+function getRows(tbody) {
+    return Array.from(tbody.children).map(row => {
+        const inputs = row.querySelectorAll("input");
+        return {
+            area: inputs[0].value.trim(),
+            content: inputs[1].value.trim(),
+            department: inputs[2].value.trim(),
+            frequency: inputs[3].value.trim()
+        };
+    });
+}
+
+function renderTables() {
+    tablesContainer.innerHTML = "";
+    bigTbody.innerHTML = "";
+    emptyHint.style.display = tables.length === 0 ? "block" : "none";
+    bigTable.style.display = tables.length === 0 ? "none" : "table";
+    rowControls.style.display = tables.length === 0 ? "none" : "flex";
+
+    let seq = 1;
+    tables.forEach(tableInfo => {
+        const rows = tableInfo.rows.length ? tableInfo.rows : [{ area: tableInfo.area, content: "", department: "", frequency: "" }];
+        rows.forEach(r => {
+            const tr = document.createElement("tr");
+            tr.dataset.area = tableInfo.area;
+            tr.innerHTML = `
+                <td>${seq}</td>
+                <td><input value="${r.area || tableInfo.area}" readonly></td>
+                <td><input value="${r.content || ""}"></td>
+                <td><input value="${r.department || ""}"></td>
+                <td><input value="${r.frequency || ""}"></td>
+            `;
+            bigTbody.appendChild(tr);
+            seq += 1;
+        });
+    });
+
+    areaSelect.innerHTML = "";
+    tables.forEach(t => {
+        const opt = document.createElement("option");
+        opt.value = t.area;
+        opt.textContent = t.area;
+        areaSelect.appendChild(opt);
+    });
+
+    setLocked(statusText.innerText !== "draft");
+}
+
+function addRowForArea(area) {
+    const tr = document.createElement("tr");
+    const idx = bigTbody.children.length + 1;
+    tr.dataset.area = area;
+    tr.innerHTML = `
+        <td>${idx}</td>
+        <td><input value="${area}" readonly></td>
+        <td><input value=""></td>
+        <td><input value=""></td>
+        <td><input value=""></td>
+    `;
+    bigTbody.appendChild(tr);
+}
+
+addRowBtn.addEventListener("click", () => {
+    const area = areaSelect.value;
+    if (!area) return;
+    addRowForArea(area);
+});
+
+removeRowBtn.addEventListener("click", () => {
+    if (bigTbody.children.length <= 1) return;
+    bigTbody.removeChild(bigTbody.lastElementChild);
+});
+
+function loadContent() {
+    fetch(`/report/${reportId}/content`, { method: "GET", credentials: "same-origin" })
+    .then(r => r.json())
+    .then(d => {
+        if (!d.success) {
+            showErr(d.msg || "加载失败");
+            return;
+        }
+        statusText.innerText = d.status || "";
+        setDownloadable(d.status);
+        setExportable(d.status);
+        dataCache = d.data || {};
+
+        const areaDefs = buildAreaDefs();
+        const savedTables = parseTables(dataCache.job_activity_tables);
+        const tableMap = {};
+        savedTables.forEach(t => {
+            if (t && t.area) tableMap[t.area] = t.rows || [];
+        });
+
+        tables = areaDefs.map(def => {
+            let rows = tableMap[def.area] || [];
+            if (rows.length === 0 && Array.isArray(def.legacyAreas) && def.legacyAreas.length) {
+                const migrated = [];
+                def.legacyAreas.forEach(legacy => {
+                    const legacyRows = tableMap[legacy] || [];
+                    legacyRows.forEach(r => {
+                        migrated.push({
+                            area: def.area,
+                            content: r.content || legacy,
+                            department: r.department || "",
+                            frequency: r.frequency || ""
+                        });
+                    });
+                });
+                if (migrated.length) rows = migrated;
+            }
+            if (rows.length === 0) {
+                rows = def.defaultRows || [];
+            }
+            return { area: def.area, rows };
+        });
+
+        renderTables();
+    })
+    .catch(() => showErr("服务端异常，请稍后再试"));
+}
+
+function downloadReport() {
+    if (downloadBtn.disabled) return;
+    window.location.href = `/report/${reportId}/export/docx`;
+}
+
+function exportDocx() {
+    if (exportBtn.disabled) return;
+    window.location.href = `/report/${reportId}/export/docx`;
+}
+
+function saveContent() {
+    if (saveBtn.disabled) return;
+    errEl.style.display = "none";
+    okEl.style.display = "none";
+
+    const payload = [];
+    let hasError = false;
+    let firstError = "";
+    let currentArea = "";
+    let areaIndex = 0;
+    const areaMap = {};
+    tables.forEach(t => { areaMap[t.area] = []; });
+
+    Array.from(bigTbody.children).forEach((row, idx) => {
+        const inputs = row.querySelectorAll("input");
+        const area = inputs[0].value.trim();
+        const content = inputs[1].value.trim();
+        const department = inputs[2].value.trim();
+        const frequency = inputs[3].value.trim();
+        if (!content || !department || !frequency) {
+            if (!hasError) {
+                firstError = `序号${idx + 1}未填写完整`;
+            }
+            hasError = true;
+        }
+        if (!areaMap[area]) areaMap[area] = [];
+        areaMap[area].push({ area, content, department, frequency });
+    });
+
+    Object.keys(areaMap).forEach(area => {
+        payload.push({ area, rows: areaMap[area] });
+    });
+
+    if (payload.length === 0 || bigTbody.children.length === 0) {
+        showErr("暂无可保存数据，请先在3.3作业单元划分情况中选择作业单元。");
+        return;
+    }
+    if (hasError) {
+        showErr(firstError || "存在未填写完整的内容，请补充后再保存。");
+        return;
+    }
+
+    const content = { job_activity_tables: JSON.stringify(payload) };
+
+    saveBtn.disabled = true;
+    const old = saveBtn.innerText;
+    saveBtn.innerText = "保存中...";
+
+    fetch(`/report/${reportId}/content`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ content })
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (d.success) showOk(`保存成功（${d.saved || 0} 项）`);
+        else showErr(d.msg || "保存失败");
+        loadContent();
+    })
+    .catch(() => showErr("服务端异常，请稍后再试"))
+    .finally(() => {
+        saveBtn.disabled = false;
+        saveBtn.innerText = old;
+    });
+}
+
+function buildPreview() {
+    previewBody.innerHTML = "";
+    if (tables.length === 0) {
+        previewBody.innerHTML = "<div class=\"empty-hint\">暂无可预览的数据。</div>";
+        return;
+    }
+    const table = document.createElement("table");
+    table.innerHTML = `
+        <thead>
+            <tr>
+                <th style="width:5%;">序号</th>
+                <th style="width:22%;">作业活动区域</th>
+                <th style="width:28%;">作业活动内容</th>
+                <th style="width:22%;">作业活动部门/岗位</th>
+                <th style="width:22%;">活动频率</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    `;
+    const tbody = table.querySelector("tbody");
+    Array.from(bigTbody.children).forEach((row, idx) => {
+        const inputs = row.querySelectorAll("input");
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+            <td>${idx + 1}</td>
+            <td>${inputs[0].value}</td>
+            <td>${inputs[1].value}</td>
+            <td>${inputs[2].value}</td>
+            <td>${inputs[3].value}</td>
+        `;
+        tbody.appendChild(tr);
+    });
+    previewBody.appendChild(table);
+}
+
+previewBtn.addEventListener("click", () => {
+    buildPreview();
+    previewMask.style.display = "flex";
+});
+
+previewMask.addEventListener("click", (e) => {
+    if (e.target === previewMask) {
+        previewMask.style.display = "none";
+    }
+});
+
+loadContent();
+</script>
+
+</body>
+</html>

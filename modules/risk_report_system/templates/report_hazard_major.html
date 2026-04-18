@@ -1,0 +1,231 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>附件1：重大事故隐患辨识 - {{ report.report_name }}</title>
+<style>
+    body { font-family:"Microsoft YaHei", Arial, sans-serif; background:#f2f4f7; padding:30px; }
+    .card { background:#fff; padding:18px 20px; border-radius:8px; box-shadow:0 4px 10px rgba(0,0,0,0.06); }
+    .topbar { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+    .title { font-size:18px; font-weight:700; margin:0; }
+    .meta { margin-top:8px; color:#666; font-size:13px; line-height:1.6; }
+    .btn { background:#409eff; color:#fff; border:none; padding:8px 14px; border-radius:4px; cursor:pointer; font-size:14px; }
+    .btn:disabled { background:#a0cfff; cursor:not-allowed; }
+    .btn-secondary { background:#999; }
+    .error { margin-top:10px; font-size:13px; color:#e74c3c; display:none; }
+    .ok { margin-top:10px; font-size:13px; color:#2e7d32; display:none; }
+    .lock { color:#e67e22; font-weight:600; }
+    table { width:100%; border-collapse:collapse; background:#fff; margin-top:10px; }
+    th, td { border:1px solid #333; padding:6px; text-align:center; font-size:13px; vertical-align:middle; }
+    td.left { text-align:left; }
+    table select, table input[type="text"] { width:100%; box-sizing:border-box; border:none; outline:none; padding:4px; background:transparent; font-size:13px; }
+    .page-nav { margin-top: 16px; display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
+    .page-nav select { padding: 6px 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; background: #fff; }
+    .note { font-size:12px; color:#666; margin-top:8px; }
+</style>
+</head>
+<body>
+
+<div class="card">
+    <div class="topbar">
+        <div>
+            <p class="title">附件1：重大事故隐患辨识</p>
+            <div class="meta">
+                项目：{{ report.project_name }}<br>
+                状态：<span id="statusText">{{ report.status }}</span>
+                <span id="lockHint" class="lock" style="display:none;">（已锁定，仅可查看）</span>
+            </div>
+        </div>
+        <div>
+            <button id="downloadBtn" class="btn btn-secondary" onclick="downloadReport()" style="display:none;">下载Word</button>
+            <button id="exportBtn" class="btn btn-secondary" onclick="exportDocx()" style="display:none;">导出Word</button>
+        </div>
+    </div>
+
+    <div class="note">说明：辨识内容为固定项，辨识情况可选择“符合/不符合”；选择“不符合”时，备注必填。</div>
+
+    <table id="hazardTable">
+        <thead>
+            <tr>
+                <th style="width:7%;">序号</th>
+                <th style="width:53%;">辨识内容</th>
+                <th style="width:15%;">辨识情况</th>
+                <th style="width:25%;">备注</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+
+    <div id="err" class="error"></div>
+    <div id="ok" class="ok"></div>
+
+    <div class="page-nav">
+        <button id="saveBtn" class="btn" onclick="saveContent()">保存</button>
+        <a class="btn btn-secondary" href="{{ page_flow[current_page-2].url if current_page > 1 else 'javascript:void(0)' }}">上一页</a>
+        <select id="pageSelect">
+            {% for p in page_flow %}
+                <option value="{{ p.url }}" {% if p.no == current_page %}selected{% endif %}>{{ p.no }}</option>
+            {% endfor %}
+        </select>
+        <a class="btn btn-secondary" href="{{ page_flow[current_page].url if current_page < page_flow|length else 'javascript:void(0)' }}">下一页</a>
+    </div>
+</div>
+
+<script>
+const reportId = {{ report.id }};
+const statusText = document.getElementById("statusText");
+const lockHint = document.getElementById("lockHint");
+const downloadBtn = document.getElementById("downloadBtn");
+const exportBtn = document.getElementById("exportBtn");
+const pageSelect = document.getElementById("pageSelect");
+const saveBtn = document.getElementById("saveBtn");
+const errEl = document.getElementById("err");
+const okEl = document.getElementById("ok");
+const tbody = document.querySelector("#hazardTable tbody");
+const ROWS = {{ hazard_major_rows | safe }};
+
+function showErr(msg) {
+    errEl.innerText = msg;
+    errEl.style.display = "block";
+    okEl.style.display = "none";
+}
+function showOk(msg) {
+    okEl.innerText = msg;
+    okEl.style.display = "block";
+    errEl.style.display = "none";
+}
+
+function setLocked(locked) {
+    saveBtn.disabled = locked;
+    lockHint.style.display = locked ? "inline" : "none";
+    const inputs = document.querySelectorAll("select, input[type='text']");
+    inputs.forEach(i => i.disabled = locked);
+}
+
+function setDownloadable(status) {
+    const downloadable = status && status !== "draft";
+    downloadBtn.style.display = downloadable ? "inline-block" : "none";
+    downloadBtn.disabled = !downloadable;
+}
+
+function setExportable(status) {
+    const exportable = status && status !== "draft";
+    exportBtn.style.display = exportable ? "inline-block" : "none";
+    exportBtn.disabled = !exportable;
+}
+
+if (pageSelect) {
+    pageSelect.addEventListener("change", function () {
+        window.location.href = this.value;
+    });
+}
+
+function renderTable(savedMap) {
+    tbody.innerHTML = "";
+    ROWS.forEach((row, idx) => {
+        const tr = document.createElement("tr");
+        tr.dataset.rowId = row.id;
+        tr.innerHTML = `
+            <td>${idx + 1}</td>
+            <td class="left">${row.identify_content}</td>
+            <td>
+                <select>
+                    <option value="符合">符合</option>
+                    <option value="不符合">不符合</option>
+                </select>
+            </td>
+            <td><input type="text" placeholder="填写备注"></td>
+        `;
+        const saved = savedMap[row.id] || {};
+        const select = tr.querySelector("select");
+        const input = tr.querySelector("input");
+        if (saved.compliance) select.value = saved.compliance;
+        if (saved.remark) input.value = saved.remark;
+        tbody.appendChild(tr);
+    });
+}
+
+function loadContent() {
+    fetch(`/report/${reportId}/content`, { method: "GET", credentials: "same-origin" })
+    .then(r => r.json())
+    .then(d => {
+        if (!d.success) {
+            showErr(d.msg || "加载失败");
+            return;
+        }
+        statusText.innerText = d.status || "";
+        setLocked(d.status !== "draft");
+        setDownloadable(d.status);
+        setExportable(d.status);
+        const data = d.data || {};
+        let savedRows = [];
+        if (data.hazard_major_rows) {
+            try { savedRows = JSON.parse(data.hazard_major_rows) || []; } catch (_) { savedRows = []; }
+        }
+        const savedMap = {};
+        savedRows.forEach(r => { if (r && r.id) savedMap[r.id] = r; });
+        renderTable(savedMap);
+    })
+    .catch(() => showErr("服务端异常，请稍后再试"));
+}
+
+function saveContent() {
+    if (saveBtn.disabled) return;
+    errEl.style.display = "none";
+    okEl.style.display = "none";
+
+    const payload = [];
+    let invalidRow = "";
+    tbody.querySelectorAll("tr").forEach(tr => {
+        const id = Number(tr.dataset.rowId);
+        const compliance = tr.querySelector("select").value;
+        const remark = tr.querySelector("input").value.trim();
+        if (!invalidRow && compliance === "不符合" && !remark) {
+            invalidRow = tr.querySelector("td").innerText || "未填写行";
+        }
+        payload.push({ id, compliance, remark });
+    });
+
+    if (invalidRow) {
+        showErr(`序号 ${invalidRow} 选择“不符合”时必须填写备注。`);
+        return;
+    }
+
+    saveBtn.disabled = true;
+    const old = saveBtn.innerText;
+    saveBtn.innerText = "保存中...";
+
+    fetch(`/report/${reportId}/content`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ content: { hazard_major_rows: JSON.stringify(payload) } })
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (d.success) showOk(`保存成功（${d.saved || 0} 项）`);
+        else showErr(d.msg || "保存失败");
+        loadContent();
+    })
+    .catch(() => showErr("服务端异常，请稍后再试"))
+    .finally(() => {
+        saveBtn.disabled = false;
+        saveBtn.innerText = old;
+    });
+}
+
+function downloadReport() {
+    if (downloadBtn.disabled) return;
+    window.location.href = `/report/${reportId}/export/docx`;
+}
+
+function exportDocx() {
+    if (exportBtn.disabled) return;
+    window.location.href = `/report/${reportId}/export/docx`;
+}
+
+loadContent();
+</script>
+
+</body>
+</html>

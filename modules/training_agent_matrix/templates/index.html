@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>安全培训课程开发</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    :root {
+      --bg: #08111f;
+      --panel: rgba(10, 22, 42, 0.84);
+      --line: rgba(98, 179, 255, 0.24);
+      --text: #e7f3ff;
+      --muted: #92a9c7;
+      --accent: #4de1d3;
+      --accent-2: #3ea6ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+      background:
+        radial-gradient(circle at 20% 10%, rgba(77, 225, 211, 0.12), transparent 26%),
+        radial-gradient(circle at 80% 0%, rgba(62, 166, 255, 0.14), transparent 24%),
+        linear-gradient(135deg, #06101d, #0c1628 55%, #101d34);
+    }
+    .page {
+      width: min(1200px, calc(100% - 2rem));
+      margin: 0 auto;
+      padding: 32px 0 48px;
+    }
+    .topbar {
+      display: flex;
+      justify-content: flex-end;
+      margin-bottom: 22px;
+    }
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 18px;
+      border-radius: 999px;
+      text-decoration: none;
+      color: var(--text);
+      border: 1px solid var(--line);
+      background: rgba(8, 18, 35, 0.58);
+    }
+    header {
+      margin-bottom: 28px;
+      padding: 28px;
+      border-radius: 28px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.28);
+    }
+    .eyebrow {
+      display: inline-block;
+      color: var(--accent);
+      letter-spacing: 0.24em;
+      font-size: 12px;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: 14px 0 10px;
+      font-size: clamp(2rem, 4vw, 3.4rem);
+      line-height: 1.15;
+    }
+    .subtitle {
+      margin: 0;
+      max-width: 760px;
+      color: var(--muted);
+      line-height: 1.8;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 18px;
+    }
+    .card {
+      padding: 24px;
+      border-radius: 24px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.22);
+    }
+    .icon {
+      width: 58px;
+      height: 58px;
+      border-radius: 18px;
+      display: grid;
+      place-items: center;
+      font-size: 24px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #04213b;
+      margin-bottom: 18px;
+    }
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 20px;
+    }
+    .card p {
+      margin: 0 0 18px;
+      color: var(--muted);
+      line-height: 1.7;
+      min-height: 96px;
+    }
+    .btn {
+      display: inline-block;
+      width: 100%;
+      padding: 13px 18px;
+      border-radius: 999px;
+      text-align: center;
+      text-decoration: none;
+      font-weight: 700;
+      color: #04213b;
+      background: linear-gradient(135deg, #60f3e0, #42d7ff);
+    }
+    @media (max-width: 720px) {
+      .page { width: min(100%, calc(100% - 1rem)); }
+      header { padding: 22px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <div class="topbar">
+      <a href="/dashboard" class="back-link">
+        <i class="fas fa-arrow-left"></i>
+        <span>返回平台首页</span>
+      </a>
+    </div>
+
+    <header>
+      <span class="eyebrow">Safety Course Development</span>
+      <h1>安全培训课程开发</h1>
+      <p class="subtitle">集中展示安全培训课程开发相关智能体入口，当前版本围绕课程设计、内容打磨、教学组织和表达优化等环节提供辅助工具。</p>
+    </header>
+
+    <section class="grid">
+      <article class="card">
+        <div class="icon"><i class="fas fa-file-alt"></i></div>
+        <h2>案例开发大师</h2>
+        <p>智能生成案例结构，优化内容排版，提升课程案例的可读性和表达完整度。</p>
+        <a href="https://yuanqi.tencent.com/agent/D6Vy9kDut7nJ?from=share" target="_blank" rel="noreferrer" class="btn">立即使用</a>
+      </article>
+
+      <article class="card">
+        <div class="icon"><i class="fas fa-cubes"></i></div>
+        <h2>课程架构师</h2>
+        <p>输入课程大纲与核心内容，自动整理课程结构并生成完整版本的 Word 课程稿。</p>
+        <a href="https://yuanqi.tencent.com/agent/IhzU1VtkWq6K?from=share" target="_blank" rel="noreferrer" class="btn">立即使用</a>
+      </article>
+
+      <article class="card">
+        <div class="icon"><i class="fas fa-pen-fancy"></i></div>
+        <h2>课程文稿润色专家</h2>
+        <p>把课程文稿优化成更自然、更贴近授课口吻的表达，减少生硬书面化内容。</p>
+        <a href="https://yuanqi.tencent.com/agent/t6TxiuAfiXxU?from=share" target="_blank" rel="noreferrer" class="btn">立即使用</a>
+      </article>
+
+      <article class="card">
+        <div class="icon"><i class="fas fa-lightbulb"></i></div>
+        <h2>标题创意大师</h2>
+        <p>基于已有课程主题和内容方向，生成更聚焦、更有吸引力的课程标题方案。</p>
+        <a href="https://yuanqi.tencent.com/agent/omiQPgIwc7lP?from=share" target="_blank" rel="noreferrer" class="btn">立即使用</a>
+      </article>
+
+      <article class="card">
+        <div class="icon"><i class="fas fa-hourglass-half"></i></div>
+        <h2>课程时间管理大师</h2>
+        <p>根据课程时长、章节结构和讲授重点，自动生成更合理的时间分配表。</p>
+        <a href="https://yuanqi.tencent.com/agent/Y4svxnFTuQn4?from=share" target="_blank" rel="noreferrer" class="btn">立即使用</a>
+      </article>
+
+      <article class="card">
+        <div class="icon"><i class="fas fa-door-open"></i></div>
+        <h2>课程开场助手</h2>
+        <p>根据课程标题和主题，快速生成多种课程导入方式，方便开场破题。</p>
+        <a href="https://yuanqi.tencent.com/agent/HK86yBP2KUAj?from=share" target="_blank" rel="noreferrer" class="btn">立即使用</a>
+      </article>
+
+      <article class="card">
+        <div class="icon"><i class="fas fa-bullseye"></i></div>
+        <h2>课程目标撰写大师</h2>
+        <p>围绕课程内容自动生成课程目标，帮助课程设计更聚焦、更易评估。</p>
+        <a href="https://yuanqi.tencent.com/agent/MeKYlk7xollf?from=share" target="_blank" rel="noreferrer" class="btn">立即使用</a>
+      </article>
+
+      <article class="card">
+        <div class="icon"><i class="fas fa-chalkboard-teacher"></i></div>
+        <h2>教学设计大师</h2>
+        <p>根据课程目标和内容生成完整教学设计，覆盖讲授安排、互动和节奏设计。</p>
+        <a href="https://yuanqi.tencent.com/agent/T9t6vmT4eUDU?from=share" target="_blank" rel="noreferrer" class="btn">立即使用</a>
+      </article>
+
+      <article class="card">
+        <div class="icon"><i class="fas fa-quote-right"></i></div>
+        <h2>结尾金句大师</h2>
+        <p>结合课程主题和受众特征生成适合收尾的金句，增强课程闭环感。</p>
+        <a href="https://yuanqi.tencent.com/agent/bvWrVjbTBQ8b?from=share" target="_blank" rel="noreferrer" class="btn">立即使用</a>
+      </article>
+    </section>
+  </main>
+</body>
+</html>

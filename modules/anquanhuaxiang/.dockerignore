@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+.pytest_cache/
+.mypy_cache/
+.venv/
+venv/
+flask.out.log
+flask.err.log
+run.out.log
+run.err.log
+data/company_state.json

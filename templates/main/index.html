@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>华工智慧AI平台 - 登录</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='main/styles.css') }}">
+</head>
+<body class="page-shell">
+  <div class="ambient ambient-left"></div>
+  <div class="ambient ambient-right"></div>
+
+  <main class="auth-layout">
+    <section class="hero-panel">
+      <div class="hero-badge">HG SAFE INTELLIGENCE PLATFORM</div>
+      <h1 class="hero-title">华工智慧AI平台</h1>
+      <p class="hero-text">
+        面向安全画像、风控报告、检查分析与企业级运营的一体化展示入口。
+      </p>
+
+      <div class="hero-metrics">
+        <article class="metric-card">
+          <span class="metric-label">统一底座</span>
+          <strong class="metric-value">账号与权限</strong>
+        </article>
+        <article class="metric-card">
+          <span class="metric-label">智能引擎</span>
+          <strong class="metric-value">AI 工作流</strong>
+        </article>
+        <article class="metric-card">
+          <span class="metric-label">运行方式</span>
+          <strong class="metric-value">本地与内网</strong>
+        </article>
+      </div>
+    </section>
+
+    <section class="auth-card">
+      <div class="card-topline"></div>
+      <div class="card-header">
+        <p class="card-kicker">LOGIN PORTAL</p>
+        <h2>账号登录</h2>
+        <p class="card-subtitle">请输入手机号、密码和验证码进入系统。</p>
+      </div>
+
+      <form id="loginForm" class="auth-form" method="post" action="{{ url_for('platform.login_submit') }}" novalidate>
+        <input type="hidden" name="next" value="{{ next_url or '' }}">
+        <label class="field">
+          <span class="field-label">手机号</span>
+          <input id="loginPhone" name="phone" type="tel" maxlength="11" inputmode="numeric" placeholder="请输入 11 位手机号" value="{{ form_phone or '' }}">
+          <small class="field-error" data-error-for="phone"></small>
+        </label>
+
+        <label class="field">
+          <span class="field-label">密码</span>
+          <input id="loginPassword" name="password" type="password" maxlength="10" placeholder="6-10 位数字和字母组合">
+          <small class="field-tip">密码规则：6-10 位，仅数字和字母，且必须同时包含数字和字母。</small>
+          <small class="field-error" data-error-for="password"></small>
+        </label>
+
+        <div class="captcha-grid">
+          <label class="field">
+            <span class="field-label">验证码</span>
+            <input id="loginCaptcha" name="captcha" type="text" maxlength="6" placeholder="请输入验证码">
+            <small class="field-error" data-error-for="captcha"></small>
+          </label>
+
+          <div class="captcha-panel">
+            <span id="captchaCode" class="captcha-code" aria-live="polite"></span>
+            <button id="refreshCaptcha" class="ghost-button" type="button">刷新验证码</button>
+          </div>
+        </div>
+
+        <div class="demo-note {% if login_error %}auth-error{% endif %}">
+          {% if login_error %}
+            {{ login_error }}
+          {% else %}
+            当前为平台统一登录入口，请使用已初始化的测试账号登录。
+          {% endif %}
+        </div>
+
+        <button type="submit" class="primary-button">登录系统</button>
+      </form>
+
+      <div class="auth-footer">
+        <span>还没有账号？</span>
+        <a href="{{ url_for('platform.register_view') }}" class="text-link">查看注册说明</a>
+      </div>
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='main/app.js') }}"></script>
+</body>
+</html>

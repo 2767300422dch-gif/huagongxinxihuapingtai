@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}检查报告中心{% endblock %}</title>
+  <style>
+    :root {
+      --bg: #08111f;
+      --panel: rgba(10, 22, 42, 0.88);
+      --panel-soft: rgba(8, 18, 35, 0.78);
+      --line: rgba(98, 179, 255, 0.24);
+      --line-strong: rgba(88, 221, 255, 0.44);
+      --text: #e7f3ff;
+      --muted: #92a9c7;
+      --accent: #42d7ff;
+      --accent-2: #4de1d3;
+      --danger: #ff9898;
+      --success: #85f4cf;
+      --shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background:
+        radial-gradient(circle at 18% 10%, rgba(66, 215, 255, 0.14), transparent 24%),
+        radial-gradient(circle at 82% 0%, rgba(29, 78, 216, 0.16), transparent 28%),
+        linear-gradient(135deg, #06101d, #0a1322 48%, #101c31);
+    }
+    .page {
+      width: min(1280px, calc(100% - 2rem));
+      margin: 0 auto;
+      padding: 26px 0 40px;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding: 18px 22px;
+      border-radius: 24px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      color: var(--accent);
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      font-size: 12px;
+    }
+    h1 {
+      margin: 10px 0 6px;
+      font-size: clamp(2rem, 4vw, 3rem);
+      line-height: 1.15;
+    }
+    .subtitle {
+      margin: 0;
+      max-width: 760px;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+    .header-actions,
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .card {
+      border-radius: 24px;
+      border: 1px solid var(--line);
+      background: var(--panel-soft);
+      box-shadow: var(--shadow);
+    }
+    .toolbar {
+      margin-bottom: 16px;
+      padding: 16px 18px;
+    }
+    .grid {
+      display: grid;
+      gap: 16px;
+    }
+    .btn,
+    .btn-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 42px;
+      padding: 0 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(66, 215, 255, 0.28);
+      background: rgba(9, 23, 43, 0.82);
+      color: var(--text);
+      text-decoration: none;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .btn-primary {
+      border-color: rgba(118, 236, 255, 0.76);
+      background: linear-gradient(135deg, #76ecff, #31d4ff 55%, #1cbcff);
+      color: #021624;
+      font-weight: 700;
+    }
+    .btn-danger {
+      border-color: rgba(255, 152, 152, 0.34);
+      color: var(--danger);
+    }
+    .banner {
+      padding: 14px 16px;
+      border-radius: 16px;
+      margin-bottom: 14px;
+      line-height: 1.6;
+      font-size: 14px;
+    }
+    .banner-success {
+      border: 1px solid rgba(133, 244, 207, 0.3);
+      background: rgba(133, 244, 207, 0.1);
+      color: var(--success);
+    }
+    .banner-error {
+      border: 1px solid rgba(255, 152, 152, 0.3);
+      background: rgba(255, 152, 152, 0.1);
+      color: #ffc7c7;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th,
+    td {
+      padding: 14px 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      text-align: left;
+      vertical-align: top;
+      font-size: 14px;
+    }
+    th {
+      color: #b6d0f2;
+      background: rgba(8, 18, 35, 0.92);
+      position: sticky;
+      top: 0;
+    }
+    .table-wrap {
+      overflow: auto;
+    }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .meta-item {
+      padding: 14px 16px;
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      background: rgba(8, 18, 35, 0.72);
+    }
+    .meta-item .label {
+      display: block;
+      margin-bottom: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .meta-item .value {
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .form-card {
+      padding: 18px;
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .field {
+      display: grid;
+      gap: 8px;
+    }
+    .field-full {
+      grid-column: 1 / -1;
+    }
+    label {
+      font-size: 13px;
+      color: #d0e1f8;
+    }
+    input,
+    textarea,
+    select {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 12px 14px;
+      color: var(--text);
+      background: rgba(8, 15, 28, 0.82);
+      font: inherit;
+    }
+    textarea {
+      min-height: 160px;
+      resize: vertical;
+    }
+    .hint {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+    .status-chip {
+      display: inline-flex;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(66, 215, 255, 0.28);
+      color: var(--accent);
+      background: rgba(66, 215, 255, 0.12);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .empty {
+      padding: 40px 18px;
+      text-align: center;
+      color: var(--muted);
+    }
+    .detail-card {
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .detail-text {
+      white-space: pre-wrap;
+      line-height: 1.8;
+      color: #d9e8fb;
+    }
+    .file-list {
+      display: grid;
+      gap: 10px;
+    }
+    .file-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      padding: 12px 14px;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: rgba(8, 18, 35, 0.72);
+    }
+    @media (max-width: 960px) {
+      .meta-grid,
+      .form-grid {
+        grid-template-columns: 1fr;
+      }
+      .topbar {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+      .header-actions {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <div>
+        <div class="eyebrow">Inspect Center</div>
+        <h1>{% block page_title %}检查报告中心{% endblock %}</h1>
+        <p class="subtitle">{% block page_subtitle %}支持检查老师上传日报告，项目经理按项目部查看管理，公司高层跨项目部汇总查看。{% endblock %}</p>
+      </div>
+      <div class="header-actions">
+        {% block header_actions %}
+          <a href="/dashboard" class="btn">返回平台首页</a>
+        {% endblock %}
+      </div>
+    </header>
+
+    {% block body %}{% endblock %}
+  </main>
+</body>
+</html>

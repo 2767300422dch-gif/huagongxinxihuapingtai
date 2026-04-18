@@ -1,0 +1,78 @@
+{% extends "inspect_center/base.html" %}
+
+{% block title %}{{ report.report_title }} - 检查报告中心{% endblock %}
+{% block page_title %}{{ report.report_title }}{% endblock %}
+{% block page_subtitle %}报告详情页支持查看基础信息、检查备注和原始文件下载，操作权限按角色与项目部范围控制。{% endblock %}
+
+{% block header_actions %}
+  <a href="{{ url_for('inspect_center.index') }}" class="btn">返回列表</a>
+  {% if can_edit_current %}
+    <a href="{{ url_for('inspect_center.edit', report_id=report.id) }}" class="btn">修改</a>
+  {% endif %}
+  <a href="/dashboard" class="btn">返回平台首页</a>
+{% endblock %}
+
+{% block body %}
+  {% if message %}
+    <div class="banner banner-success">{{ message }}</div>
+  {% endif %}
+
+  <section class="card meta-grid">
+    <div class="meta-item">
+      <span class="label">报告日期</span>
+      <div class="value">{{ report.report_date or "-" }}</div>
+    </div>
+    <div class="meta-item">
+      <span class="label">检查类型</span>
+      <div class="value">{{ report.inspect_type }}</div>
+    </div>
+    <div class="meta-item">
+      <span class="label">状态</span>
+      <div class="value">{{ report.report_status }}</div>
+    </div>
+    <div class="meta-item">
+      <span class="label">所属项目部</span>
+      <div class="value">{{ report.project_org_name or "-" }}</div>
+    </div>
+    <div class="meta-item">
+      <span class="label">上传人</span>
+      <div class="value">{{ report.uploaded_by_name or "-" }}</div>
+    </div>
+    <div class="meta-item">
+      <span class="label">检查老师</span>
+      <div class="value">{{ report.inspector_name or "-" }}</div>
+    </div>
+  </section>
+
+  <section class="card detail-card">
+    <div class="eyebrow">检查备注</div>
+    <div class="detail-text">{{ report.summary_text or "当前未填写检查备注。" }}</div>
+  </section>
+
+  <section class="card detail-card">
+    <div class="eyebrow">文件列表</div>
+    <div class="file-list" style="margin-top:14px;">
+      {% for file in report.files %}
+        <div class="file-row">
+          <div>
+            <div style="font-weight:700;">{{ file.original_name }}</div>
+            <div class="hint">文件角色：{{ file.file_role }} / 大小：{{ file.size_bytes }} 字节</div>
+          </div>
+          {% if can_download_current %}
+            <a class="btn btn-primary" href="{{ url_for('inspect_center.download', report_id=report.id, file_id=file.file_id) }}">下载</a>
+          {% endif %}
+        </div>
+      {% else %}
+        <div class="empty">当前报告还没有关联文件。</div>
+      {% endfor %}
+    </div>
+  </section>
+
+  {% if can_delete_current %}
+    <section class="toolbar card">
+      <form method="post" action="{{ url_for('inspect_center.delete', report_id=report.id) }}" onsubmit="return confirm('确认删除这份检查报告？删除后前台列表将不可见。');">
+        <button class="btn btn-danger" type="submit">删除当前报告</button>
+      </form>
+    </section>
+  {% endif %}
+{% endblock %}

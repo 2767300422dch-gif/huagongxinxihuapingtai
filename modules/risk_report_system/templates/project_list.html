@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>项目列表</title>
+    <style>
+        body {
+            font-family: "Microsoft YaHei", Arial, sans-serif;
+            background: #f2f4f7;
+            padding: 30px;
+        }
+        .header { margin-bottom: 20px; }
+        .actions { margin: 15px 0; }
+
+        .btn {
+            background: #409eff;
+            color: #fff;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .btn:disabled {
+            background: #a0cfff;
+            cursor: not-allowed;
+        }
+        .btn-secondary {
+            background: #999;
+        }
+
+        table {
+            width: 100%;
+            background: #fff;
+            border-collapse: collapse;
+        }
+        th, td {
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+            text-align: left;
+        }
+        th { background: #fafafa; }
+        .empty {
+            padding: 20px;
+            background: #fff;
+            text-align: center;
+            color: #666;
+        }
+        a { color: #409eff; text-decoration: none; }
+        .danger-link { color:#e74c3c; }
+
+        /* ===== 弹窗 ===== */
+        .modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.4);
+            justify-content: center;
+            align-items: center;
+            z-index: 999;
+        }
+        .modal-box {
+            background: #fff;
+            padding: 20px;
+            width: 360px;
+            border-radius: 6px;
+            box-shadow: 0 6px 18px rgba(0,0,0,0.18);
+        }
+        .modal-box h3 {
+            margin-top: 0;
+            margin-bottom: 12px;
+        }
+        .form-group { margin-bottom: 12px; }
+        .form-group label {
+            display: block;
+            font-size: 13px;
+            margin-bottom: 4px;
+        }
+        .form-group input {
+            width: 100%;
+            padding: 8px;
+            font-size: 14px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            outline: none;
+        }
+        .form-group input:focus {
+            border-color: #409eff;
+        }
+        .modal-actions {
+            text-align: right;
+            margin-top: 15px;
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+        .hint {
+            margin-top: 10px;
+            font-size: 13px;
+            color: #666;
+            line-height: 1.5;
+        }
+        .error {
+            display: none;
+            margin-top: 10px;
+            font-size: 13px;
+            color: #e74c3c;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="header">
+    <h2>项目列表（{{ product_code }}）</h2>
+    <p>当前用户：{{ username }}</p>
+    <p><a href="/risk-report/home">← 返回首页</a></p>
+</div>
+
+<div class="actions">
+    <button class="btn" onclick="openModal()">+ 新建项目</button>
+</div>
+
+{% if projects and projects|length > 0 %}
+<table>
+    <tr>
+        <th>项目名称</th>
+        <th>企业名称</th>
+        <th>创建时间</th>
+        <th>操作</th>
+    </tr>
+    {% for p in projects %}
+    <tr>
+        <td>{{ p.project_name }}</td>
+        <td>{{ p.company_name }}</td>
+        <td>{{ p.created_at }}</td>
+        <td>
+            <a href="/project/{{ p.id }}/reports">进入</a>
+            &nbsp;|&nbsp;
+            <a href="javascript:void(0)"
+               class="danger-link"
+               onclick="deleteProject({{ p.id }}, '{{ p.project_name }}', this)">
+                删除
+            </a>
+        </td>
+    </tr>
+    {% endfor %}
+</table>
+{% else %}
+<div class="empty">当前还没有项目，请先新建项目</div>
+{% endif %}
+
+<!-- ===== 新建项目弹窗 ===== -->
+<div class="modal" id="modal" onclick="onMaskClick(event)">
+    <div class="modal-box">
+        <h3>新建项目</h3>
+
+        <div class="form-group">
+            <label>项目名称</label>
+            <input type="text" id="projectName" autocomplete="off" placeholder="例如：2026年风险分级管控">
+        </div>
+
+        <div class="form-group">
+            <label>企业名称</label>
+            <input type="text" id="companyName" autocomplete="off" placeholder="例如：某某化工有限公司">
+        </div>
+
+        <div class="hint">
+            提示：项目创建后即可进入创建报告。项目下只要存在报告，项目将禁止删除。
+        </div>
+
+        <div id="modalError" class="error"></div>
+
+        <div class="modal-actions">
+            <button id="saveBtn" class="btn" onclick="createProject()">保存</button>
+            <button class="btn btn-secondary" onclick="closeModal()">取消</button>
+        </div>
+    </div>
+</div>
+
+<script>
+const modal = document.getElementById("modal");
+const projectNameEl = document.getElementById("projectName");
+const companyNameEl = document.getElementById("companyName");
+const saveBtn = document.getElementById("saveBtn");
+const modalError = document.getElementById("modalError");
+
+function openModal() {
+    modal.style.display = "flex";
+    modalError.style.display = "none";
+    modalError.innerText = "";
+    // 打开时聚焦
+    setTimeout(() => projectNameEl.focus(), 0);
+}
+
+function closeModal() {
+    modal.style.display = "none";
+    modalError.style.display = "none";
+    modalError.innerText = "";
+    // 清空输入，避免误操作
+    projectNameEl.value = "";
+    companyNameEl.value = "";
+}
+
+function onMaskClick(e) {
+    // 只有点击遮罩（不是弹窗盒子）才关闭
+    if (e.target === modal) closeModal();
+}
+
+document.addEventListener("keydown", function (e) {
+    if (modal.style.display === "flex") {
+        if (e.key === "Escape") closeModal();
+        if (e.key === "Enter") createProject();
+    }
+});
+
+function showModalError(msg) {
+    modalError.innerText = msg;
+    modalError.style.display = "block";
+}
+
+function createProject() {
+    const projectName = projectNameEl.value.trim();
+    const companyName = companyNameEl.value.trim();
+
+    modalError.style.display = "none";
+    modalError.innerText = "";
+
+    if (!projectName || !companyName) {
+        showModalError("请填写完整信息");
+        return;
+    }
+    if (saveBtn.disabled) return;
+
+    saveBtn.disabled = true;
+    const oldText = saveBtn.innerText;
+    saveBtn.innerText = "保存中...";
+
+    fetch("/project/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+            project_name: projectName,
+            company_name: companyName,
+            product_code: "{{ product_code }}"
+        })
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            showModalError(data.msg || "创建失败");
+        }
+    })
+    .catch(() => {
+        showModalError("服务器异常，请稍后再试");
+    })
+    .finally(() => {
+        saveBtn.disabled = false;
+        saveBtn.innerText = oldText;
+    });
+}
+
+function deleteProject(projectId, projectName, el) {
+    const ok = confirm(
+        `确定要删除项目【${projectName}】吗？\n\n删除后无法恢复。\n注意：项目下只要存在报告，系统将禁止删除该项目。`
+    );
+    if (!ok) return;
+
+    // 避免重复点击
+    if (el && el.dataset.busy === "1") return;
+    if (el) {
+        el.dataset.busy = "1";
+        el.style.pointerEvents = "none";
+        el.style.opacity = "0.6";
+    }
+
+    fetch(`/project/${projectId}/delete`, {
+        method: "POST",
+        credentials: "same-origin"
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert(data.msg || "删除失败");
+        }
+    })
+    .catch(() => {
+        alert("服务器异常，请稍后再试");
+    })
+    .finally(() => {
+        if (el) {
+            el.dataset.busy = "0";
+            el.style.pointerEvents = "";
+            el.style.opacity = "";
+        }
+    });
+}
+</script>
+
+</body>
+</html>

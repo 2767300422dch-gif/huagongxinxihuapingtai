@@ -1,0 +1,563 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>3.3 作业单元划分情况 - {{ report.report_name }}</title>
+<style>
+    body { font-family:"Microsoft YaHei", Arial, sans-serif; background:#f2f4f7; padding:30px; }
+    .card { background:#fff; padding:18px 20px; border-radius:8px; box-shadow:0 4px 10px rgba(0,0,0,0.06); }
+    .topbar { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+    .title { font-size:18px; font-weight:700; margin:0; }
+    .meta { margin-top:8px; color:#666; font-size:13px; line-height:1.6; }
+    .btn { background:#409eff; color:#fff; border:none; padding:8px 14px; border-radius:4px; cursor:pointer; font-size:14px; }
+    .btn:disabled { background:#a0cfff; cursor:not-allowed; }
+    .btn-secondary { background:#999; }
+    .error { margin-top:10px; font-size:13px; color:#e74c3c; display:none; }
+    .ok { margin-top:10px; font-size:13px; color:#2e7d32; display:none; }
+    .lock { color:#e67e22; font-weight:600; }
+    .section { margin-top:16px; }
+    .section-title { font-weight:700; margin-bottom:8px; }
+    .unit-picker { display:flex; gap:10px; align-items:center; }
+    .unit-picker select { padding:6px 8px; border:1px solid #ddd; border-radius:4px; font-size:14px; background:#fff; }
+    .selected-units { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+    .unit-chip { background:#f0f2f5; border-radius:16px; padding:4px 10px; font-size:13px; display:flex; align-items:center; gap:6px; }
+    .unit-chip button { border:none; background:#ccc; color:#fff; width:16px; height:16px; border-radius:50%; cursor:pointer; font-size:12px; line-height:16px; padding:0; }
+    table { width:100%; border-collapse:collapse; background:#fff; }
+    th, td { border:1px solid #333; padding:8px; text-align:left; font-size:14px; vertical-align:top; }
+    .checklist { display:flex; flex-direction:column; gap:6px; }
+    .checklist label { display:flex; align-items:center; gap:6px; font-size:14px; }
+    .fixed-list { line-height:1.9; }
+    .note { margin-top:6px; font-size:12px; color:#666; }
+    .add-row { margin-top:8px; display:flex; gap:8px; align-items:center; }
+    .add-row input { flex:1; padding:6px 8px; border:1px solid #ddd; border-radius:4px; font-size:14px; }
+    .page-nav { margin-top: 16px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .page-nav select { padding: 6px 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; background: #fff; }
+    .nav-right { display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:flex-end; }
+    .preview-mask { position:fixed; inset:0; background:rgba(0,0,0,0.4); display:none; align-items:center; justify-content:center; padding:24px; z-index:1000; }
+    .preview-card { background:#fff; border-radius:8px; padding:18px 20px; max-width:900px; width:100%; max-height:90vh; overflow:auto; box-shadow:0 10px 30px rgba(0,0,0,0.2); }
+    .preview-title { font-size:16px; font-weight:700; margin-bottom:10px; }
+    .preview-table { width:100%; border-collapse:collapse; margin-bottom:14px; }
+    .preview-table th, .preview-table td { border:1px solid #333; padding:6px; text-align:center; font-size:13px; vertical-align:top; }
+    .preview-table td.subunits, .preview-table td.categories { text-align:left; }
+</style>
+</head>
+<body>
+
+<div class="card">
+    <div class="topbar">
+        <div>
+            <p class="title">3.3 作业单元划分情况：{{ report.report_name }}</p>
+            <div class="meta">
+                项目：{{ report.project_name }}<br>
+                状态：<span id="statusText">{{ report.status }}</span>
+                <span id="lockHint" class="lock" style="display:none;">（已锁定，仅可查看）</span>
+            </div>
+        </div>
+        <div>
+            <button id="downloadBtn" class="btn btn-secondary" onclick="downloadReport()" style="display:none;">下载Word</button>
+            <button id="exportBtn" class="btn btn-secondary" onclick="exportDocx()" style="display:none;">导出Word</button>
+        </div>
+    </div>
+
+    <div class="section">
+        <div class="section-title">作业单元选择</div>
+        <div class="unit-picker">
+            <select id="unitSelect">
+                <option value="">请选择作业单元</option>
+                <option value="base">基础管理</option>
+                <option value="office">办公区域</option>
+                <option value="canteen">食堂</option>
+                <option value="utility">公用工程及辅助设施</option>
+                <option value="tenant">租户</option>
+            </select>
+            <button class="btn btn-secondary" id="addUnitBtn">添加</button>
+        </div>
+        <div id="selectedUnits" class="selected-units"></div>
+        <div class="note">提示：选择作业单元后，将展开对应表格内容。</div>
+    </div>
+
+    <div id="unitTables"></div>
+
+    <div id="err" class="error"></div>
+    <div id="ok" class="ok"></div>
+
+    <div class="page-nav">
+        <div class="nav-left">
+            <button id="previewBtn" class="btn btn-secondary">预览</button>
+        </div>
+        <div class="nav-right">
+            <button id="saveBtn" class="btn" onclick="saveContent()">保存</button>
+            <a class="btn btn-secondary" href="{{ page_flow[current_page-2].url if current_page > 1 else 'javascript:void(0)' }}">上一页</a>
+            <select id="pageSelect">
+                {% for p in page_flow %}
+                    <option value="{{ p.url }}" {% if p.no == current_page %}selected{% endif %}>{{ p.no }}</option>
+                {% endfor %}
+            </select>
+            <a class="btn btn-secondary" href="{{ page_flow[current_page].url if current_page < page_flow|length else 'javascript:void(0)' }}">下一页</a>
+        </div>
+    </div>
+</div>
+
+<div id="previewMask" class="preview-mask">
+    <div class="preview-card" id="previewCard">
+        <div class="preview-title">作业单元划分情况预览</div>
+        <div id="previewBody"></div>
+    </div>
+</div>
+
+<script>
+const reportId = {{ report.id }};
+const saveBtn = document.getElementById("saveBtn");
+const downloadBtn = document.getElementById("downloadBtn");
+const exportBtn = document.getElementById("exportBtn");
+const errEl = document.getElementById("err");
+const okEl = document.getElementById("ok");
+const statusText = document.getElementById("statusText");
+const lockHint = document.getElementById("lockHint");
+const unitSelect = document.getElementById("unitSelect");
+const addUnitBtn = document.getElementById("addUnitBtn");
+const selectedUnitsEl = document.getElementById("selectedUnits");
+const unitTables = document.getElementById("unitTables");
+const pageSelect = document.getElementById("pageSelect");
+const previewBtn = document.getElementById("previewBtn");
+const previewMask = document.getElementById("previewMask");
+const previewBody = document.getElementById("previewBody");
+
+const BASE_REQUIRED = ["安全管理组织机构和人员配置", "安全生产责任制", "安全管理规章制度"];
+const BASE_OPTIONAL = [
+    "安全操作规程",
+    "安全教育培训",
+    "安全费用投入",
+    "事故应急救援预案",
+    "个体防护用品（器具）",
+    "危险作业管理",
+    "其他安全管理"
+];
+
+const UNIT_CONFIG = {
+    base: {
+        label: "基础管理",
+        leftTitle: "安全生产基础管理工作",
+        rightItems: [...BASE_REQUIRED, ...BASE_OPTIONAL]
+    },
+    office: {
+        label: "办公区域",
+        leftItems: ["公司办公", "物业办公", "电气设备使用", "办公楼电梯", "保洁"],
+        rightItems: ["作业环境", "危险物质", "作业活动"],
+        allowCustom: true
+    },
+    canteen: {
+        label: "食堂",
+        leftItems: ["厨房", "隔油机房（油水分离）", "隔油池"],
+        rightItems: ["作业环境", "设备设施", "危险物质", "作业活动"]
+    },
+    utility: {
+        label: "公用工程及辅助设施",
+        leftItems: [
+            "消防控制室", "消防水泵房", "生活水泵房", "排污泵房", "风机房", "高压配电室", "弱电机房",
+            "电梯", "电梯机房", "锅炉房", "空调机组", "建筑物巡查", "工程巡查", "防火巡查", "检维修",
+            "动火作业", "临时用电作业", "地库", "园区绿化区域", "生活水箱", "集水井", "吊装作业", "高处作业"
+        ],
+        rightItems: ["作业环境", "设备设施", "危险物质", "作业活动"]
+    },
+    tenant: {
+        label: "租户",
+        leftItems: [
+            "租户燃气使用", "隔油池清捞", "脱排油烟机清洗", "定期安全检查", "检维修", "公寓", "商铺",
+            "二次装修作业（动火、高处、临时用电、吊装）"
+        ],
+        rightItems: ["作业环境"]
+    }
+};
+
+let selectedUnits = [];
+let officeCustom = [];
+let dataCache = {};
+
+function showErr(msg) {
+    errEl.innerText = msg;
+    errEl.style.display = "block";
+    okEl.style.display = "none";
+}
+function showOk(msg) {
+    okEl.innerText = msg;
+    okEl.style.display = "block";
+    errEl.style.display = "none";
+}
+
+function setLocked(locked) {
+    saveBtn.disabled = locked;
+    lockHint.style.display = locked ? "inline" : "none";
+    const inputs = unitTables.querySelectorAll("input, button");
+    inputs.forEach(i => i.disabled = locked);
+    addUnitBtn.disabled = locked;
+    unitSelect.disabled = locked;
+    selectedUnitsEl.querySelectorAll("button").forEach(b => b.disabled = locked);
+    previewBtn.disabled = locked && selectedUnits.length === 0;
+}
+
+function setDownloadable(status) {
+    const downloadable = status && status !== "draft";
+    downloadBtn.style.display = downloadable ? "inline-block" : "none";
+    downloadBtn.disabled = !downloadable;
+}
+
+function setExportable(status) {
+    const exportable = status && status !== "draft";
+    exportBtn.style.display = exportable ? "inline-block" : "none";
+    exportBtn.disabled = !exportable;
+}
+
+if (pageSelect) {
+    pageSelect.addEventListener("change", function () {
+        window.location.href = this.value;
+    });
+}
+
+function parseList(val) {
+    if (!val) return [];
+    try {
+        const parsed = JSON.parse(val);
+        return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+        return [];
+    }
+}
+
+function renderSelectedUnits() {
+    selectedUnitsEl.innerHTML = "";
+    selectedUnits.forEach(key => {
+        const chip = document.createElement("div");
+        chip.className = "unit-chip";
+        chip.innerHTML = `<span>${UNIT_CONFIG[key]?.label || key}</span>`;
+        const close = document.createElement("button");
+        close.textContent = "×";
+        close.addEventListener("click", () => {
+            selectedUnits = selectedUnits.filter(k => k !== key);
+            renderAll();
+        });
+        chip.appendChild(close);
+        selectedUnitsEl.appendChild(chip);
+    });
+}
+
+function createChecklist(items, checkedItems, options = {}) {
+    const wrapper = document.createElement("div");
+    wrapper.className = "checklist";
+    items.forEach(item => {
+        const label = document.createElement("label");
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.dataset.unit = options.unit || "";
+        checkbox.dataset.side = options.side || "";
+        checkbox.dataset.name = item;
+        if (options.custom) checkbox.dataset.custom = "1";
+        checkbox.checked = checkedItems.includes(item);
+        if (options.disabledItems && options.disabledItems.includes(item)) {
+            checkbox.checked = true;
+            checkbox.disabled = true;
+        }
+        label.appendChild(checkbox);
+        const text = document.createElement("span");
+        text.textContent = item;
+        label.appendChild(text);
+        wrapper.appendChild(label);
+    });
+    return wrapper;
+}
+
+function renderUnitSection(key) {
+    const cfg = UNIT_CONFIG[key];
+    if (!cfg) return;
+
+    const section = document.createElement("div");
+    section.className = "section";
+    section.dataset.unit = key;
+
+    const title = document.createElement("div");
+    title.className = "section-title";
+    title.textContent = cfg.label;
+    section.appendChild(title);
+
+    const table = document.createElement("table");
+    table.innerHTML = `
+        <thead>
+            <tr>
+                <th style="width:50%;">子单元名称</th>
+                <th style="width:50%;">作业活动类别</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    `;
+    const tbody = table.querySelector("tbody");
+    const row = document.createElement("tr");
+    const leftCell = document.createElement("td");
+    const rightCell = document.createElement("td");
+
+    if (key === "base") {
+        leftCell.textContent = cfg.leftTitle;
+        const hasBaseKey = Object.prototype.hasOwnProperty.call(dataCache, "work_unit_base_right_selected");
+        const rightChecked = parseList(dataCache.work_unit_base_right_selected);
+        const optionalItems = BASE_OPTIONAL.slice();
+        const optionalChecked = hasBaseKey
+            ? rightChecked.filter(i => optionalItems.includes(i))
+            : [];
+        const requiredDiv = document.createElement("div");
+        requiredDiv.className = "fixed-list";
+        requiredDiv.innerHTML = BASE_REQUIRED.join("<br>");
+        rightCell.appendChild(requiredDiv);
+        const optionalTitle = document.createElement("div");
+        optionalTitle.className = "note";
+        optionalTitle.textContent = "可选项：";
+        rightCell.appendChild(optionalTitle);
+        const optionalList = createChecklist(
+            optionalItems,
+            optionalChecked,
+            { unit: key, side: "right" }
+        );
+        rightCell.appendChild(optionalList);
+        const note = document.createElement("div");
+        note.className = "note";
+        note.textContent = "安全管理组织机构和人员配置、安全生产责任制、安全管理规章制度为必选项。";
+        rightCell.appendChild(note);
+    } else {
+        const hasLeftKey = Object.prototype.hasOwnProperty.call(dataCache, `work_unit_${key}_left_selected`);
+        const leftChecked = parseList(dataCache[`work_unit_${key}_left_selected`]);
+        let leftItems = cfg.leftItems.slice();
+        if (key === "office") {
+            leftItems = leftItems.concat(officeCustom);
+        }
+        const leftList = createChecklist(
+            leftItems,
+            hasLeftKey ? leftChecked : leftItems,
+            { unit: key, side: "left" }
+        );
+        leftCell.appendChild(leftList);
+        rightCell.innerHTML = cfg.rightItems.join("<br>");
+    }
+
+    row.appendChild(leftCell);
+    row.appendChild(rightCell);
+    tbody.appendChild(row);
+    section.appendChild(table);
+
+    if (cfg.allowCustom) {
+        const addRow = document.createElement("div");
+        addRow.className = "add-row";
+        const input = document.createElement("input");
+        input.placeholder = "添加活动/子单元名称";
+        const btn = document.createElement("button");
+        btn.className = "btn btn-secondary";
+        btn.textContent = "添加";
+        btn.addEventListener("click", () => {
+            const val = (input.value || "").trim();
+            if (!val) return;
+            if (officeCustom.includes(val) || cfg.leftItems.includes(val)) {
+                input.value = "";
+                return;
+            }
+            officeCustom.push(val);
+            const selected = parseList(dataCache.work_unit_office_left_selected);
+            if (selected.length) {
+                selected.push(val);
+                dataCache.work_unit_office_left_selected = JSON.stringify([...new Set(selected)]);
+            }
+            input.value = "";
+            renderAll();
+        });
+        addRow.appendChild(input);
+        addRow.appendChild(btn);
+        section.appendChild(addRow);
+    }
+
+    unitTables.appendChild(section);
+}
+
+function renderAll() {
+    renderSelectedUnits();
+    unitTables.innerHTML = "";
+    selectedUnits.forEach(key => renderUnitSection(key));
+    setLocked(statusText.innerText !== "draft");
+}
+
+function loadContent() {
+    fetch(`/report/${reportId}/content`, { method: "GET", credentials: "same-origin" })
+    .then(r => r.json())
+    .then(d => {
+        if (!d.success) {
+            showErr(d.msg || "加载失败");
+            return;
+        }
+        statusText.innerText = d.status || "";
+        setDownloadable(d.status);
+        setExportable(d.status);
+        dataCache = d.data || {};
+        selectedUnits = parseList(dataCache.work_unit_selected);
+        officeCustom = parseList(dataCache.work_unit_office_left_custom);
+        renderAll();
+    })
+    .catch(() => showErr("服务端异常，请稍后再试"));
+}
+
+addUnitBtn.addEventListener("click", () => {
+    const value = unitSelect.value;
+    if (!value) return;
+    if (!selectedUnits.includes(value)) {
+        selectedUnits.push(value);
+        renderAll();
+    }
+    unitSelect.value = "";
+});
+
+function downloadReport() {
+    if (downloadBtn.disabled) return;
+    window.location.href = `/report/${reportId}/export/docx`;
+}
+
+function exportDocx() {
+    if (exportBtn.disabled) return;
+    window.location.href = `/report/${reportId}/export/docx`;
+}
+
+function collectLeftSelected(unitKey) {
+    const selector = `input[data-unit="${unitKey}"][data-side="left"]`;
+    return Array.from(unitTables.querySelectorAll(selector))
+        .filter(i => i.checked)
+        .map(i => i.dataset.name);
+}
+
+function collectAllLeft(unitKey) {
+    const selector = `input[data-unit="${unitKey}"][data-side="left"]`;
+    return Array.from(unitTables.querySelectorAll(selector))
+        .map(i => i.dataset.name);
+}
+
+function collectRightSelected() {
+    const selector = 'input[data-unit="base"][data-side="right"]';
+    const selected = Array.from(unitTables.querySelectorAll(selector))
+        .filter(i => i.checked)
+        .map(i => i.dataset.name);
+    BASE_REQUIRED.forEach(req => {
+        if (!selected.includes(req)) selected.push(req);
+    });
+    return selected;
+}
+
+function saveContent() {
+    if (saveBtn.disabled) return;
+    errEl.style.display = "none";
+    okEl.style.display = "none";
+
+    const content = {
+        work_unit_selected: JSON.stringify(selectedUnits)
+    };
+
+    if (selectedUnits.includes("base")) {
+        content.work_unit_base_right_selected = JSON.stringify(collectRightSelected());
+    }
+
+    if (selectedUnits.includes("office")) {
+        content.work_unit_office_left_selected = JSON.stringify(collectLeftSelected("office"));
+        const custom = collectAllLeft("office").filter(name => !UNIT_CONFIG.office.leftItems.includes(name));
+        content.work_unit_office_left_custom = JSON.stringify([...new Set(custom)]);
+    }
+
+    ["canteen", "utility", "tenant"].forEach(key => {
+        if (!selectedUnits.includes(key)) return;
+        const field = `work_unit_${key}_left_selected`;
+        content[field] = JSON.stringify(collectLeftSelected(key));
+    });
+
+    saveBtn.disabled = true;
+    const old = saveBtn.innerText;
+    saveBtn.innerText = "保存中...";
+
+    fetch(`/report/${reportId}/content`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ content })
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (d.success) showOk(`保存成功（${d.saved || 0} 项）`);
+        else showErr(d.msg || "保存失败");
+        loadContent();
+    })
+    .catch(() => showErr("服务端异常，请稍后再试"))
+    .finally(() => {
+        saveBtn.disabled = false;
+        saveBtn.innerText = old;
+    });
+}
+
+function openPreview() {
+    previewBody.innerHTML = "";
+    if (selectedUnits.length === 0) {
+        previewBody.innerHTML = "<div class=\"note\">暂无选择的作业单元。</div>";
+    } else {
+        const table = document.createElement("table");
+        table.className = "preview-table";
+        table.innerHTML = `
+            <thead>
+                <tr>
+                    <th style="width:8%;">序号</th>
+                    <th style="width:20%;">作业单元名称</th>
+                    <th style="width:42%;">子单元名称</th>
+                    <th style="width:30%;">作业活动类别</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        `;
+        const tbody = table.querySelector("tbody");
+        let index = 1;
+        selectedUnits.forEach(unitKey => {
+            const cfg = UNIT_CONFIG[unitKey];
+            if (!cfg) return;
+            const subunits = unitKey === "base" ? [cfg.leftTitle] : collectLeftSelected(unitKey);
+            const rightItems = unitKey === "base" ? collectRightSelected() : cfg.rightItems;
+            const rows = rightItems.length ? rightItems : [""];
+            rows.forEach((item, rowIdx) => {
+                const tr = document.createElement("tr");
+                if (rowIdx === 0) {
+                    const tdIdx = document.createElement("td");
+                    tdIdx.rowSpan = rows.length;
+                    tdIdx.textContent = index;
+                    tr.appendChild(tdIdx);
+
+                    const tdUnit = document.createElement("td");
+                    tdUnit.rowSpan = rows.length;
+                    tdUnit.textContent = cfg.label;
+                    tr.appendChild(tdUnit);
+
+                    const tdSub = document.createElement("td");
+                    tdSub.rowSpan = rows.length;
+                    tdSub.className = "subunits";
+                    tdSub.innerHTML = subunits.join("<br>");
+                    tr.appendChild(tdSub);
+                }
+                const tdRight = document.createElement("td");
+                tdRight.className = "categories";
+                tdRight.textContent = item;
+                tr.appendChild(tdRight);
+                tbody.appendChild(tr);
+            });
+            index += 1;
+        });
+        previewBody.appendChild(table);
+    }
+    previewMask.style.display = "flex";
+}
+
+previewBtn.addEventListener("click", openPreview);
+previewMask.addEventListener("click", (e) => {
+    if (e.target === previewMask) {
+        previewMask.style.display = "none";
+    }
+});
+
+loadContent();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ module.name }} - 建设中</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='main/styles.css') }}">
+</head>
+<body class="dashboard-shell">
+  <div class="ambient ambient-left"></div>
+  <div class="ambient ambient-right"></div>
+
+  <main class="dashboard-layout">
+    <header class="dashboard-header">
+      <div>
+        <p class="card-kicker">MODULE PREVIEW</p>
+        <h1>{{ module.name }}</h1>
+        <p class="card-subtitle">该模块入口已纳入统一注册表，后续可以继续在当前 URL 下扩充业务能力。</p>
+      </div>
+      <a href="{{ url_for('platform.dashboard') }}" class="secondary-button">返回平台首页</a>
+    </header>
+
+    <section class="dashboard-card">
+      <span class="dashboard-tag">{{ module.tag }}</span>
+      <h2>当前为占位页面</h2>
+      <p>{{ module.description }}</p>
+    </section>
+  </main>
+</body>
+</html>

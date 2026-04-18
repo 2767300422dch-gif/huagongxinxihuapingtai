@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>导入历史详情</title>
+  <style>
+    :root {
+      --bg: #08101d;
+      --panel: rgba(8, 18, 35, 0.78);
+      --panel-strong: rgba(10, 22, 42, 0.92);
+      --card: rgba(7, 19, 36, 0.72);
+      --line: rgba(129, 168, 219, 0.24);
+      --text: #e9f2ff;
+      --muted: #98afcc;
+      --brand: #42d7ff;
+      --shadow: 0 26px 60px rgba(0, 0, 0, 0.35);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(circle at 0 0, rgba(66, 215, 255, 0.18), transparent 34%),
+        radial-gradient(circle at 100% 100%, rgba(29, 78, 216, 0.16), transparent 38%),
+        linear-gradient(135deg, #07101c 0%, #08111f 45%, #0c1628 100%);
+      color: var(--text);
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    .container {
+      width: min(1280px, 100%);
+      margin: 20px auto;
+      padding: 0 16px 24px;
+    }
+    .head {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .head h1 {
+      margin: 0;
+      font-size: 24px;
+    }
+    .head-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      border: 1px solid var(--brand);
+      color: #031420;
+      background: linear-gradient(135deg, #61e8ff, #1bc4ff);
+      text-decoration: none;
+      border-radius: 12px;
+      padding: 9px 12px;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 18px 30px rgba(27, 196, 255, 0.2);
+    }
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(120px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 14px;
+      box-shadow: var(--shadow);
+    }
+    .k {
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .v {
+      margin-top: 4px;
+      font-size: 20px;
+      font-weight: 700;
+    }
+    .meta {
+      margin-bottom: 14px;
+      padding: 12px 14px;
+      background: rgba(8, 18, 35, 0.58);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.7;
+      box-shadow: var(--shadow);
+    }
+    .table-wrap {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      overflow: auto;
+      box-shadow: var(--shadow);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 980px;
+    }
+    th, td {
+      padding: 12px 10px;
+      border-bottom: 1px solid #edf2ef;
+      font-size: 14px;
+      vertical-align: top;
+      text-align: left;
+    }
+    th {
+      background: rgba(10, 22, 42, 0.98);
+      position: sticky;
+      top: 0;
+    }
+    .preview {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+    .empty {
+      padding: 18px 2px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    @media (max-width: 980px) {
+      .summary {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="head">
+      <h1>导入历史详情</h1>
+      <div class="head-actions">
+        <a class="btn" href="{{ url_for('portrait.history') }}">返回历史列表</a>
+        <a class="btn" href="{{ url_for('portrait.index') }}">返回录入页</a>
+        <a class="btn" href="/dashboard">返回平台首页</a>
+      </div>
+    </div>
+
+    <div class="meta">
+      当前用户：{{ current_user.display_name or current_user.mobile or '未识别' }}。<br>
+      导入时间：{{ entry.created_at }}<br>
+      原始文件：{{ entry.source_filename }}
+    </div>
+
+    <div class="summary">
+      <div class="card">
+        <div class="k">企业数</div>
+        <div class="v">{{ entry.company_count }}</div>
+      </div>
+      <div class="card">
+        <div class="k">隐患数</div>
+        <div class="v">{{ entry.row_count }}</div>
+      </div>
+      <div class="card">
+        <div class="k">匹配扣分项</div>
+        <div class="v">{{ entry.mapped_cells }}</div>
+      </div>
+      <div class="card">
+        <div class="k">原始文件大小</div>
+        <div class="v">{{ '%.1f KB'|format((entry.source_file_size or 0) / 1024) }}</div>
+      </div>
+    </div>
+
+    {% if company_rows %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 70px;">序号</th>
+              <th>企业名称</th>
+              <th style="width: 90px;">隐患数</th>
+              <th style="width: 120px;">危险因素合计</th>
+              <th style="width: 90px;">风险数</th>
+              <th>隐患预览</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in company_rows %}
+              <tr>
+                <td>{{ loop.index }}</td>
+                <td>{{ row.name }}</td>
+                <td>{{ row.hazard_count }}</td>
+                <td>{{ '%.0f'|format(row.danger_degree) }}</td>
+                <td>{{ row.risk_count }}</td>
+                <td>
+                  <div class="preview">
+                    {% if row.issue_preview %}
+                      {{ row.issue_preview|join('；') }}
+                    {% else %}
+                      无隐患描述预览
+                    {% endif %}
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">这条历史记录没有可展示的企业数据。</div>
+    {% endif %}
+  </div>
+</body>
+</html>

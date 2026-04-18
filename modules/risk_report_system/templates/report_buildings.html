@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>主要构建筑 - {{ report.report_name }}</title>
+<style>
+    body { font-family:"Microsoft YaHei", Arial, sans-serif; background:#f2f4f7; padding:30px; }
+    .card { background:#fff; padding:18px 20px; border-radius:8px; box-shadow:0 4px 10px rgba(0,0,0,0.06); }
+    .topbar { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+    .title { font-size:18px; font-weight:700; margin:0; }
+    .meta { margin-top:8px; color:#666; font-size:13px; line-height:1.6; }
+    .btn { background:#409eff; color:#fff; border:none; padding:8px 14px; border-radius:4px; cursor:pointer; font-size:14px; }
+    .btn:disabled { background:#a0cfff; cursor:not-allowed; }
+    .btn-secondary { background:#999; }
+    .error { margin-top:10px; font-size:13px; color:#e74c3c; display:none; }
+    .ok { margin-top:10px; font-size:13px; color:#2e7d32; display:none; }
+    .lock { color:#e67e22; font-weight:600; }
+    table {
+        width:100%;
+        border-collapse:collapse;
+        margin-top:16px;
+        background:#fff;
+    }
+    th, td {
+        border:1px solid #333;
+        padding:8px;
+        text-align:center;
+        font-size:14px;
+    }
+    input {
+        width:100%;
+        box-sizing:border-box;
+        border:none;
+        outline:none;
+        padding:6px 4px;
+        font-size:14px;
+        background:transparent;
+    }
+    .controls { margin-top:12px; display:flex; gap:10px; }
+    .page-nav {
+        margin-top: 16px;
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 10px;
+    }
+    .page-nav select {
+        padding: 6px 8px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        font-size: 14px;
+        background: #fff;
+    }
+</style>
+</head>
+<body>
+
+<div class="card">
+    <div class="topbar">
+        <div>
+            <p class="title">2.3 主要构建筑：{{ report.report_name }}</p>
+            <div class="meta">
+                项目：{{ report.project_name }}<br>
+                状态：<span id="statusText">{{ report.status }}</span>
+                <span id="lockHint" class="lock" style="display:none;">（已锁定，仅可查看）</span>
+            </div>
+        </div>
+        <div>
+            <button id="downloadBtn" class="btn btn-secondary" onclick="downloadReport()" style="display:none;">下载Word</button>
+            <button id="exportBtn" class="btn btn-secondary" onclick="exportDocx()" style="display:none;">导出Word</button>
+        </div>
+    </div>
+
+    <div id="err" class="error"></div>
+    <div id="ok" class="ok"></div>
+
+    <table id="buildingTable">
+        <thead>
+            <tr>
+                <th style="width:8%;">序号</th>
+                <th style="width:28%;">建构筑物名称</th>
+                <th style="width:20%;">建筑面积(㎡)</th>
+                <th style="width:12%;">层数</th>
+                <th style="width:32%;">建构筑物结构</th>
+            </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+    </table>
+
+    <div class="controls">
+        <button id="addRowBtn" class="btn btn-secondary" onclick="addRowBtnHandler()">+ 添加行</button>
+        <button id="removeRowBtn" class="btn btn-secondary" onclick="removeRow()">- 删除行</button>
+    </div>
+
+    <div class="page-nav">
+        <button id="saveBtn" class="btn" onclick="saveContent()">保存</button>
+        <a class="btn btn-secondary" href="{{ page_flow[current_page-2].url if current_page > 1 else 'javascript:void(0)' }}">上一页</a>
+        <select id="pageSelect">
+            {% for p in page_flow %}
+                <option value="{{ p.url }}" {% if p.no == current_page %}selected{% endif %}>{{ p.no }}</option>
+            {% endfor %}
+        </select>
+        <a class="btn btn-secondary" href="{{ page_flow[current_page].url if current_page < page_flow|length else 'javascript:void(0)' }}">下一页</a>
+    </div>
+</div>
+
+<script>
+const reportId = {{ report.id }};
+const saveBtn = document.getElementById("saveBtn");
+const downloadBtn = document.getElementById("downloadBtn");
+const exportBtn = document.getElementById("exportBtn");
+const errEl = document.getElementById("err");
+const okEl = document.getElementById("ok");
+const statusText = document.getElementById("statusText");
+const lockHint = document.getElementById("lockHint");
+const tableBody = document.getElementById("tableBody");
+const addRowBtn = document.getElementById("addRowBtn");
+const removeRowBtn = document.getElementById("removeRowBtn");
+const pageSelect = document.getElementById("pageSelect");
+
+function showErr(msg) {
+    errEl.innerText = msg;
+    errEl.style.display = "block";
+    okEl.style.display = "none";
+}
+function showOk(msg) {
+    okEl.innerText = msg;
+    okEl.style.display = "block";
+    errEl.style.display = "none";
+}
+
+function setLocked(locked) {
+    saveBtn.disabled = locked;
+    lockHint.style.display = locked ? "inline" : "none";
+    addRowBtn.disabled = locked;
+    removeRowBtn.disabled = locked;
+    const inputs = tableBody.querySelectorAll("input");
+    inputs.forEach(i => i.disabled = locked);
+}
+
+function setDownloadable(status) {
+    const downloadable = status && status !== "draft";
+    downloadBtn.style.display = downloadable ? "inline-block" : "none";
+    downloadBtn.disabled = !downloadable;
+}
+
+function setExportable(status) {
+    const exportable = status && status !== "draft";
+    exportBtn.style.display = exportable ? "inline-block" : "none";
+    exportBtn.disabled = !exportable;
+}
+
+if (pageSelect) {
+    pageSelect.addEventListener("change", function () {
+        window.location.href = this.value;
+    });
+}
+
+function addRow(data) {
+    const row = document.createElement("tr");
+    const idx = tableBody.children.length + 1;
+    row.innerHTML = `
+        <td>${idx}</td>
+        <td><input value="${data?.name || ""}"></td>
+        <td><input value="${data?.area || ""}"></td>
+        <td><input value="${data?.floors || ""}"></td>
+        <td><input value="${data?.structure || ""}"></td>
+    `;
+    tableBody.appendChild(row);
+}
+
+function refreshIndex() {
+    Array.from(tableBody.children).forEach((row, i) => {
+        row.children[0].innerText = i + 1;
+    });
+}
+
+function addRowBtnHandler() {
+    addRow({ name: "", area: "", floors: "", structure: "" });
+    refreshIndex();
+}
+
+function removeRow() {
+    if (tableBody.children.length <= 1) return;
+    tableBody.removeChild(tableBody.lastElementChild);
+    refreshIndex();
+}
+
+function collectRows() {
+    return Array.from(tableBody.children).map(row => {
+        const cells = row.querySelectorAll("input");
+        return {
+            name: cells[0].value.trim(),
+            area: cells[1].value.trim(),
+            floors: cells[2].value.trim(),
+            structure: cells[3].value.trim()
+        };
+    });
+}
+
+function loadContent() {
+    fetch(`/report/${reportId}/content`, {
+        method: "GET",
+        credentials: "same-origin"
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (!d.success) {
+            showErr(d.msg || "加载失败");
+            return;
+        }
+        statusText.innerText = d.status || "";
+        setDownloadable(d.status);
+        setExportable(d.status);
+
+        tableBody.innerHTML = "";
+        const data = d.data || {};
+        let rows = [];
+        if (data["buildings_table"]) {
+            try {
+                rows = JSON.parse(data["buildings_table"]);
+            } catch (_) {
+                rows = [];
+            }
+        }
+        if (!Array.isArray(rows) || rows.length === 0) {
+            rows = [{ name: "", area: "", floors: "", structure: "" }];
+        }
+        rows.forEach(r => addRow(r));
+        refreshIndex();
+        setLocked(d.status !== "draft");
+    })
+    .catch(() => showErr("服务器异常，请稍后再试"));
+}
+
+function downloadReport() {
+    if (downloadBtn.disabled) return;
+    window.location.href = `/report/${reportId}/export/docx`;
+}
+
+function exportDocx() {
+    if (exportBtn.disabled) return;
+    window.location.href = `/report/${reportId}/export/docx`;
+}
+
+function saveContent() {
+    if (saveBtn.disabled) return;
+    errEl.style.display = "none";
+    okEl.style.display = "none";
+
+    const rows = collectRows();
+    const content = { buildings_table: JSON.stringify(rows) };
+
+    saveBtn.disabled = true;
+    const old = saveBtn.innerText;
+    saveBtn.innerText = "保存中...";
+
+    fetch(`/report/${reportId}/content`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ content })
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (d.success) showOk(`保存成功（${d.saved || 0} 项）`);
+        else showErr(d.msg || "保存失败");
+        loadContent();
+    })
+    .catch(() => showErr("服务器异常，请稍后再试"))
+    .finally(() => {
+        saveBtn.disabled = false;
+        saveBtn.innerText = old;
+    });
+}
+
+loadContent();
+
+
+</script>
+
+</body>
+</html>

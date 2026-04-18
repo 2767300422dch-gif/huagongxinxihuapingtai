@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>2.5.1-2.5.2 公司安全组织机构 - {{ report.report_name }}</title>
+<style>
+    body { font-family:"Microsoft YaHei", Arial, sans-serif; background:#f2f4f7; padding:30px; }
+    .card { background:#fff; padding:18px 20px; border-radius:8px; box-shadow:0 4px 10px rgba(0,0,0,0.06); }
+    .topbar { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+    .title { font-size:18px; font-weight:700; margin:0; }
+    .meta { margin-top:8px; color:#666; font-size:13px; line-height:1.6; }
+    .btn { background:#409eff; color:#fff; border:none; padding:8px 14px; border-radius:4px; cursor:pointer; font-size:14px; }
+    .btn:disabled { background:#a0cfff; cursor:not-allowed; }
+    .btn-secondary { background:#999; }
+    .error { margin-top:10px; font-size:13px; color:#e74c3c; display:none; }
+    .ok { margin-top:10px; font-size:13px; color:#2e7d32; display:none; }
+    .lock { color:#e67e22; font-weight:600; }
+    .section { margin-top:16px; }
+    .section-title { font-weight:700; margin-bottom:8px; }
+    textarea {
+        width:100%;
+        border:1px solid #ddd;
+        border-radius:4px;
+        padding:8px;
+        font-size:14px;
+        min-height:90px;
+        resize:vertical;
+    }
+    .image-block { margin-top:12px; }
+    .image-block input[type="file"] { display:block; margin-top:6px; }
+    .image-preview { margin-top:8px; }
+    .image-preview img {
+        max-width:100%;
+        max-height:320px;
+        object-fit:contain;
+        border:1px solid #eee;
+        border-radius:4px;
+    }
+    table {
+        width:100%;
+        border-collapse:collapse;
+        background:#fff;
+    }
+    th, td {
+        border:1px solid #333;
+        padding:8px;
+        text-align:center;
+        font-size:14px;
+    }
+    input, select {
+        width:100%;
+        box-sizing:border-box;
+        border:none;
+        outline:none;
+        padding:6px 4px;
+        font-size:14px;
+        background:transparent;
+    }
+    .cert-no {
+        width: 20%;
+        white-space: nowrap;
+    }
+    .cert-no input {
+        min-width: 20ch;
+        white-space: nowrap;
+    }
+    .controls { margin:8px 0 12px; display:flex; gap:10px; }
+    .page-nav {
+        margin-top: 16px;
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 10px;
+    }
+    .page-nav select {
+        padding: 6px 8px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        font-size: 14px;
+        background: #fff;
+        width: 60px;
+    }
+    .date-selects { display:flex; gap:6px; justify-content:center; align-items:center; }
+    .date-selects select { width:auto; min-width:88px; border:1px solid #ddd; border-radius:4px; padding:6px 8px; background:#fff; }
+</style>
+</head>
+<body>
+
+<div class="card">
+    <div class="topbar">
+        <div>
+            <p class="title">2.5.1 公司安全组织机构 / 2.5.2 公司人员持证情况：{{ report.report_name }}</p>
+            <div class="meta">
+                项目：{{ report.project_name }}<br>
+                状态：<span id="statusText">{{ report.status }}</span>
+                <span id="lockHint" class="lock" style="display:none;">（已锁定，仅可查看）</span>
+            </div>
+        </div>
+        <div>
+            <button id="downloadBtn" class="btn btn-secondary" onclick="downloadReport()" style="display:none;">下载Word</button>
+            <button id="exportBtn" class="btn btn-secondary" onclick="exportDocx()" style="display:none;">导出Word</button>
+        </div>
+    </div>
+
+    <div id="err" class="error"></div>
+    <div id="ok" class="ok"></div>
+
+    <div class="section">
+        <div class="section-title">2.5.1 公司安全组织机构</div>
+        <textarea id="company_safety_org_text" placeholder="请填写公司安全组织机构内容"></textarea>
+        <div class="image-block">
+            <div>具体组织架构图如下（可上传图片）：</div>
+            <input id="companyOrgImage" type="file" accept=".png,.jpg,.jpeg">
+            <button id="uploadOrgBtn" class="btn btn-secondary" onclick="uploadCompanyOrgImage()">上传图片</button>
+            <button id="deleteOrgBtn" class="btn btn-secondary" onclick="deleteCompanyOrgImage()">删除图片</button>
+            <div class="image-preview" id="companyOrgPreview"></div>
+        </div>
+    </div>
+
+    <div class="section">
+        <div class="section-title">2.5.2 公司人员持证情况</div>
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:6%;">序号</th>
+                    <th style="width:16%;">姓名</th>
+                    <th style="width:22%;">证书名称</th>
+                    <th style="width:18%;">发证日期</th>
+                    <th style="width:18%;">复审日期</th>
+                    <th class="cert-no">证书编号</th>
+                </tr>
+            </thead>
+            <tbody id="certBody"></tbody>
+        </table>
+        <div class="controls">
+            <button class="btn btn-secondary" id="addRowBtn">+ 添加人员</button>
+            <button class="btn btn-secondary" id="removeRowBtn">- 删除人员</button>
+        </div>
+    </div>
+
+    <div class="page-nav">
+        <button id="saveBtn" class="btn" onclick="saveContent()">保存</button>
+        <a class="btn btn-secondary" href="{{ page_flow[current_page-2].url if current_page > 1 else 'javascript:void(0)' }}">上一页</a>
+        <select id="pageSelect">
+            {% for p in page_flow %}
+                <option value="{{ p.url }}" {% if p.no == current_page %}selected{% endif %}>{{ p.no }}</option>
+            {% endfor %}
+        </select>
+        <a class="btn btn-secondary" href="{{ page_flow[current_page].url if current_page < page_flow|length else 'javascript:void(0)' }}">下一页</a>
+    </div>
+</div>
+
+<script>
+const reportId = {{ report.id }};
+const saveBtn = document.getElementById("saveBtn");
+const downloadBtn = document.getElementById("downloadBtn");
+const exportBtn = document.getElementById("exportBtn");
+const errEl = document.getElementById("err");
+const okEl = document.getElementById("ok");
+const statusText = document.getElementById("statusText");
+const lockHint = document.getElementById("lockHint");
+const pageSelect = document.getElementById("pageSelect");
+const orgTextEl = document.getElementById("company_safety_org_text");
+const uploadOrgBtn = document.getElementById("uploadOrgBtn");
+const certBody = document.getElementById("certBody");
+const addRowBtn = document.getElementById("addRowBtn");
+const removeRowBtn = document.getElementById("removeRowBtn");
+
+const certOptions = [
+    "生产经营单位安全负责人",
+    "安全生产管理人员",
+    "专（兼）职消防管理人员"
+];
+
+function showErr(msg) {
+    errEl.innerText = msg;
+    errEl.style.display = "block";
+    okEl.style.display = "none";
+}
+function showOk(msg) {
+    okEl.innerText = msg;
+    okEl.style.display = "block";
+    errEl.style.display = "none";
+}
+
+function setLocked(locked) {
+    saveBtn.disabled = locked;
+    lockHint.style.display = locked ? "inline" : "none";
+    const inputs = document.querySelectorAll("input, textarea, select");
+    inputs.forEach(i => i.disabled = locked);
+    uploadOrgBtn.disabled = locked;
+    const deleteBtn = document.getElementById("deleteOrgBtn");
+    if (deleteBtn) deleteBtn.disabled = locked;
+    addRowBtn.disabled = locked;
+    removeRowBtn.disabled = locked;
+}
+
+function setDownloadable(status) {
+    const downloadable = status && status !== "draft";
+    downloadBtn.style.display = downloadable ? "inline-block" : "none";
+    downloadBtn.disabled = !downloadable;
+}
+
+function setExportable(status) {
+    const exportable = status && status !== "draft";
+    exportBtn.style.display = exportable ? "inline-block" : "none";
+    exportBtn.disabled = !exportable;
+}
+
+if (pageSelect) {
+    pageSelect.addEventListener("change", function () {
+        window.location.href = this.value;
+    });
+}
+
+function buildDateSelect(value) {
+    const wrap = document.createElement("div");
+    wrap.className = "date-selects";
+    const parts = (value || "").split("-");
+    const year = parts[0] || "";
+    const month = parts[1] || "";
+    const day = parts[2] || "";
+
+    const yearSel = document.createElement("select");
+    const monthSel = document.createElement("select");
+    const daySel = document.createElement("select");
+    yearSel.innerHTML = `<option value="">年</option>` + buildOptions(1900, 2100, year);
+    monthSel.innerHTML = `<option value="">月</option>` + buildOptions(1, 12, month);
+    daySel.innerHTML = `<option value="">日</option>` + buildOptions(1, 31, day);
+    const yearLabel = document.createElement("span");
+    yearLabel.textContent = "年";
+    const monthLabel = document.createElement("span");
+    monthLabel.textContent = "月";
+    const dayLabel = document.createElement("span");
+    dayLabel.textContent = "日";
+    wrap.appendChild(yearSel);
+    wrap.appendChild(yearLabel);
+    wrap.appendChild(monthSel);
+    wrap.appendChild(monthLabel);
+    wrap.appendChild(daySel);
+    wrap.appendChild(dayLabel);
+    return { wrap, yearSel, monthSel, daySel };
+}
+
+function buildOptions(start, end, selected) {
+    let html = "";
+    for (let i = start; i <= end; i++) {
+        const v = String(i).padStart(2, "0");
+        const sel = (String(selected).padStart(2, "0") === v) ? "selected" : "";
+        html += `<option value="${v}" ${sel}>${v}</option>`;
+    }
+    return html;
+}
+
+function renderCompanyOrgPreview(url) {
+    const el = document.getElementById("companyOrgPreview");
+    el.innerHTML = url ? `<img src="${url}" alt="组织架构图">` : "";
+}
+
+function uploadCompanyOrgImage() {
+    if (saveBtn.disabled) return;
+    const input = document.getElementById("companyOrgImage");
+    if (!input.files || !input.files.length) {
+        showErr("请选择要上传的图片");
+        return;
+    }
+    const form = new FormData();
+    form.append("file", input.files[0]);
+
+    fetch(`/report/${reportId}/company/org/upload`, {
+        method: "POST",
+        credentials: "same-origin",
+        body: form
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (!d.success) {
+            showErr(d.msg || "上传失败");
+            return;
+        }
+        renderCompanyOrgPreview(d.url);
+        showOk("上传成功");
+    })
+    .catch(() => showErr("服务器异常，请稍后再试"));
+}
+
+
+
+function deleteCompanyOrgImage() {
+    if (saveBtn.disabled) return;
+    fetch(`/report/${reportId}/company/org/delete`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin"
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (!d.success) {
+            showErr(d.msg || "删除失败");
+            return;
+        }
+        renderCompanyOrgPreview("");
+        showOk("删除成功");
+        loadContent();
+    })
+    .catch(() => showErr("请求失败，请稍后重试"));
+}
+function addRow(row) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+        <td></td>
+        <td><input value="${row?.name || ""}"></td>
+        <td>
+            <select>
+                ${certOptions.map(o => `<option value="${o}" ${o === row?.cert_name ? "selected" : ""}>${o}</option>`).join("")}
+            </select>
+        </td>
+        <td></td>
+        <td></td>
+        <td class="cert-no"><input value="${row?.cert_no || ""}"></td>
+    `;
+    const issueTd = tr.children[3];
+    const issueSel = buildDateSelect(row?.cert_date || "");
+    issueTd.appendChild(issueSel.wrap);
+    const reviewTd = tr.children[4];
+    const reviewSel = buildDateSelect(row?.review_date || "");
+    reviewTd.appendChild(reviewSel.wrap);
+    certBody.appendChild(tr);
+    refreshIndex();
+}
+
+function refreshIndex() {
+    Array.from(certBody.children).forEach((row, i) => {
+        row.children[0].innerText = i + 1;
+    });
+}
+
+function getRows() {
+    return Array.from(certBody.children).map(row => {
+        const name = row.children[1].querySelector("input").value.trim();
+        const certName = row.children[2].querySelector("select").value;
+        const issueWrap = row.children[3].querySelector(".date-selects");
+        const issueSel = issueWrap ? issueWrap.querySelectorAll("select") : [];
+        const iy = issueSel[0]?.value || "";
+        const im = issueSel[1]?.value || "";
+        const id = issueSel[2]?.value || "";
+        const issueDate = iy && im && id ? `${iy}-${im}-${id}` : "";
+        const reviewWrap = row.children[4].querySelector(".date-selects");
+        const reviewSel = reviewWrap ? reviewWrap.querySelectorAll("select") : [];
+        const ry = reviewSel[0]?.value || "";
+        const rm = reviewSel[1]?.value || "";
+        const rd = reviewSel[2]?.value || "";
+        const reviewDate = ry && rm && rd ? `${ry}-${rm}-${rd}` : "";
+        const certNo = row.children[5].querySelector("input").value.trim();
+        return { name, cert_name: certName, cert_date: issueDate, review_date: reviewDate, cert_no: certNo };
+    });
+}
+
+addRowBtn.addEventListener("click", () => {
+    addRow({ name: "", cert_name: certOptions[0], cert_date: "", review_date: "", cert_no: "" });
+});
+removeRowBtn.addEventListener("click", () => {
+    if (certBody.children.length <= 1) return;
+    certBody.removeChild(certBody.lastElementChild);
+    refreshIndex();
+});
+
+function loadContent() {
+    fetch(`/report/${reportId}/content`, { method: "GET", credentials: "same-origin" })
+    .then(r => r.json())
+    .then(d => {
+        if (!d.success) {
+            showErr(d.msg || "加载失败");
+            return;
+        }
+        statusText.innerText = d.status || "";
+        setLocked(d.status !== "draft");
+        setDownloadable(d.status);
+        setExportable(d.status);
+
+        const data = d.data || {};
+        orgTextEl.value = data["company_safety_org_text"] || "";
+        const orgImg = data["company_safety_org_image"];
+        renderCompanyOrgPreview(orgImg ? `/uploads/${orgImg}` : "");
+        let rows = [];
+        if (data["company_cert_rows"]) {
+            try { rows = JSON.parse(data["company_cert_rows"]); } catch (_) { rows = []; }
+        }
+        if (!Array.isArray(rows) || rows.length === 0) {
+            rows = [{ name: "", cert_name: certOptions[0], cert_date: "", review_date: "", cert_no: "" }];
+        }
+        certBody.innerHTML = "";
+        rows.forEach(r => addRow(r));
+    })
+    .catch(() => showErr("服务器异常，请稍后再试"));
+}
+
+function downloadReport() {
+    if (downloadBtn.disabled) return;
+    window.location.href = `/report/${reportId}/export/docx`;
+}
+function exportDocx() {
+    if (exportBtn.disabled) return;
+    window.location.href = `/report/${reportId}/export/docx`;
+}
+
+function saveContent() {
+    if (saveBtn.disabled) return;
+    errEl.style.display = "none";
+    okEl.style.display = "none";
+
+    const content = {
+        company_safety_org_text: orgTextEl.value.trim(),
+        company_cert_rows: JSON.stringify(getRows())
+    };
+
+    saveBtn.disabled = true;
+    const old = saveBtn.innerText;
+    saveBtn.innerText = "保存中..";
+
+    fetch(`/report/${reportId}/content`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ content })
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (d.success) showOk(`保存成功（${d.saved || 0} 项）`);
+        else showErr(d.msg || "保存失败");
+        loadContent();
+    })
+    .catch(() => showErr("服务器异常，请稍后再试"))
+    .finally(() => {
+        saveBtn.disabled = false;
+        saveBtn.innerText = old;
+    });
+}
+
+loadContent();
+</script>
+
+</body>
+</html>

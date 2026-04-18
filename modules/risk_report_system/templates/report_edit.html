@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>编辑报告 - {{ report.report_name }}</title>
+<style>
+    body { font-family:"Microsoft YaHei", Arial, sans-serif; background:#f2f4f7; padding:30px; }
+    .card { background:#fff; padding:18px 20px; border-radius:8px; box-shadow:0 4px 10px rgba(0,0,0,0.06); }
+    .topbar { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+    .title { font-size:18px; font-weight:700; margin:0; }
+    .meta { margin-top:8px; color:#666; font-size:13px; line-height:1.6; }
+    .btn { background:#409eff; color:#fff; border:none; padding:8px 14px; border-radius:4px; cursor:pointer; font-size:14px; }
+    .btn:disabled { background:#a0cfff; cursor:not-allowed; }
+    .btn-secondary { background:#999; }
+    .grid { margin-top:16px; }
+    .field { display:flex; flex-direction:column; gap:6px; }
+    label { font-size:13px; color:#333; }
+    input, textarea, select {
+        border:1px solid #ddd; border-radius:4px; padding:8px; font-size:14px; outline:none; background:#fff;
+    }
+    textarea { min-height:90px; resize:vertical; }
+    input:focus, textarea:focus, select:focus { border-color:#409eff; }
+    .hint { margin-top:10px; font-size:13px; color:#666; }
+    .error { margin-top:10px; font-size:13px; color:#e74c3c; display:none; }
+    .ok { margin-top:10px; font-size:13px; color:#2e7d32; display:none; }
+    .lock { color:#e67e22; font-weight:600; }
+    .table-form {
+        width:100%;
+        border-collapse:collapse;
+        margin-top:16px;
+        background:#fff;
+    }
+    .table-form td, .table-form th {
+        border:1px solid #333;
+        padding:10px;
+        font-size:14px;
+        text-align:center;
+    }
+    .table-form .label-cell { width:18%; background:#fff; }
+    .table-form .input-cell { width:32%; }
+    .table-form input, .table-form textarea, .table-form select {
+        width:100%;
+        box-sizing:border-box;
+        border:none;
+        outline:none;
+        padding:6px 4px;
+        font-size:14px;
+        background:transparent;
+    }
+    .date-selects { display:flex; gap:6px; justify-content:center; align-items:center; }
+    .date-selects select { width:auto; min-width:88px; border:1px solid #ddd; border-radius:4px; padding:6px 8px; background:#fff; }
+    .page-actions { margin-top:16px; display:flex; gap:10px; justify-content:flex-end; }
+    .page-nav {
+        margin-top: 16px;
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 10px;
+    }
+    .page-nav select {
+        padding: 6px 8px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        font-size: 14px;
+        background: #fff;
+    }
+</style>
+</head>
+<body>
+
+<div class="card">
+    <div class="topbar">
+        <div>
+            <p class="title">2.1 单位基本情况：{{ report.report_name }}</p>
+            <div class="meta">
+                项目：{{ report.project_name }}<br>
+                状态：<span id="statusText">{{ report.status }}</span>
+                <span id="lockHint" class="lock" style="display:none;">（已锁定，仅可查看）</span>
+            </div>
+        </div>
+        <div>
+            <button id="downloadBtn" class="btn btn-secondary" onclick="downloadReport()" style="display:none;">下载Word</button>
+            <button id="exportBtn" class="btn btn-secondary" onclick="exportDocx()" style="display:none;">导出Word</button>
+        </div>
+    </div>
+
+    <div class="hint">
+        本页为最小可用编辑页：字段以“键值”形式保存到 report_content（uk_report_field：report_id + field_key）。
+        后续你可以按产品类型扩展为结构化表单与模板渲染。
+    </div>
+
+    <div id="err" class="error"></div>
+    <div id="ok" class="ok"></div>
+
+    <div class="grid">
+        <table class="table-form">
+            <tr>
+                <td class="label-cell">企业名称</td>
+                <td class="input-cell">
+                    <input id="company_name" placeholder="请输入企业名称">
+                </td>
+                <td class="label-cell">统一社会<br>信用代码</td>
+                <td class="input-cell">
+                    <input id="credit_code" placeholder="请输入统一社会信用代码">
+                </td>
+            </tr>
+            <tr>
+                <td class="label-cell">注册地址</td>
+                <td class="input-cell" colspan="3">
+                    <input id="registered_address" placeholder="请输入注册地址">
+                </td>
+            </tr>
+            <tr>
+                <td class="label-cell">实际经营地址</td>
+                <td class="input-cell" colspan="3">
+                    <input id="actual_address" placeholder="请输入实际经营地址">
+                </td>
+            </tr>
+            <tr>
+                <td class="label-cell">法定代表人</td>
+                <td class="input-cell">
+                    <input id="legal_representative" placeholder="请输入法定代表人">
+                </td>
+                <td class="label-cell">成立日期</td>
+                <td class="input-cell">
+                    <div class="date-selects">
+                        <select id="establish_year"></select>
+                        <span>年</span>
+                        <select id="establish_month"></select>
+                        <span>月</span>
+                        <select id="establish_day"></select>
+                        <span>日</span>
+                    </div>
+                </td>
+            </tr>
+            <tr>
+                <td class="label-cell">主要负责人</td>
+                <td class="input-cell">
+                    <input id="primary_principal" placeholder="请输入主要负责人">
+                </td>
+                <td class="label-cell">营业期限</td>
+                <td class="input-cell">
+                    <input id="business_term" placeholder="请输入营业期限">
+                </td>
+            </tr>
+            <tr>
+                <td class="label-cell">联系人</td>
+                <td class="input-cell">
+                    <input id="contact_person" placeholder="请输入联系人">
+                </td>
+                <td class="label-cell">企业人数</td>
+                <td class="input-cell">
+                    <input id="employee_count" placeholder="请输入企业人数">
+                </td>
+            </tr>
+            <tr>
+                <td class="label-cell">经营范围</td>
+                <td class="input-cell" colspan="3">
+                    <input id="business_scope" placeholder="请输入经营范围">
+                </td>
+            </tr>
+        </table>
+    </div>
+    <div class="page-nav">
+        <button id="saveBtn" class="btn" onclick="saveContent()">&#20445;&#23384;</button>
+        <a class="btn btn-secondary" href="{{ page_flow[current_page-2].url if current_page > 1 else 'javascript:void(0)' }}">上一页</a>
+        <select id="pageSelect">
+            {% for p in page_flow %}
+                <option value="{{ p.url }}" {% if p.no == current_page %}selected{% endif %}>{{ p.no }}</option>
+            {% endfor %}
+        </select>
+        <a class="btn btn-secondary" href="{{ page_flow[current_page].url if current_page < page_flow|length else 'javascript:void(0)' }}">下一页</a>
+    </div>
+</div>
+
+<script>
+const reportId = {{ report.id }};
+const saveBtn = document.getElementById("saveBtn");
+const downloadBtn = document.getElementById("downloadBtn");
+const exportBtn = document.getElementById("exportBtn");
+const errEl = document.getElementById("err");
+const okEl = document.getElementById("ok");
+const statusText = document.getElementById("statusText");
+const lockHint = document.getElementById("lockHint");
+const yearSelect = document.getElementById("establish_year");
+const monthSelect = document.getElementById("establish_month");
+const daySelect = document.getElementById("establish_day");
+const pageSelect = document.getElementById("pageSelect");
+
+function showErr(msg) {
+    errEl.innerText = msg;
+    errEl.style.display = "block";
+    okEl.style.display = "none";
+}
+function showOk(msg) {
+    okEl.innerText = msg;
+    okEl.style.display = "block";
+    errEl.style.display = "none";
+}
+
+function setLocked(locked) {
+    saveBtn.disabled = locked;
+    lockHint.style.display = locked ? "inline" : "none";
+    const inputs = document.querySelectorAll("input, textarea, select");
+    inputs.forEach(i => i.disabled = locked);
+}
+
+function setDownloadable(status) {
+    const downloadable = status && status !== "draft";
+    downloadBtn.style.display = downloadable ? "inline-block" : "none";
+    downloadBtn.disabled = !downloadable;
+}
+
+function setExportable(status) {
+    const exportable = status && status !== "draft";
+    exportBtn.style.display = exportable ? "inline-block" : "none";
+    exportBtn.disabled = !exportable;
+}
+
+function pad2(n) {
+    return n < 10 ? `0${n}` : `${n}`;
+}
+
+function fillSelect(el, start, end, selected) {
+    el.innerHTML = "";
+    for (let i = start; i <= end; i++) {
+        const opt = document.createElement("option");
+        opt.value = String(i);
+        opt.textContent = String(i);
+        if (String(i) === String(selected)) opt.selected = true;
+        el.appendChild(opt);
+    }
+}
+
+function daysInMonth(year, month) {
+    return new Date(year, month, 0).getDate();
+}
+
+function updateDays(selectedDay) {
+    const y = parseInt(yearSelect.value, 10);
+    const m = parseInt(monthSelect.value, 10);
+    const maxDay = daysInMonth(y, m);
+    const targetDay = Math.min(parseInt(selectedDay || daySelect.value || "1", 10), maxDay);
+    fillSelect(daySelect, 1, maxDay, targetDay);
+}
+
+function initDateSelects() {
+    fillSelect(yearSelect, 1900, 2100, 2000);
+    fillSelect(monthSelect, 1, 12, 1);
+    updateDays(1);
+    yearSelect.addEventListener("change", () => updateDays());
+    monthSelect.addEventListener("change", () => updateDays());
+}
+
+if (pageSelect) {
+    pageSelect.addEventListener("change", function () {
+        window.location.href = this.value;
+    });
+}
+
+function loadContent() {
+    fetch(`/report/${reportId}/content`, {
+        method: "GET",
+        credentials: "same-origin"
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (!d.success) {
+            showErr(d.msg || "加载失败");
+            return;
+        }
+        statusText.innerText = d.status || "";
+        setLocked(d.status !== "draft");
+        setDownloadable(d.status);
+        setExportable(d.status);
+
+        const data = d.data || {};
+        // 回填到表单
+        document.getElementById("company_name").value = data["company_name"] || "";
+        document.getElementById("credit_code").value = data["credit_code"] || "";
+        document.getElementById("registered_address").value = data["registered_address"] || "";
+        document.getElementById("actual_address").value = data["actual_address"] || "";
+        document.getElementById("legal_representative").value = data["legal_representative"] || "";
+        document.getElementById("primary_principal").value = data["primary_principal"] || "";
+        document.getElementById("business_term").value = data["business_term"] || "";
+        document.getElementById("contact_person").value = data["contact_person"] || "";
+        document.getElementById("employee_count").value = data["employee_count"] || "";
+        document.getElementById("business_scope").value = data["business_scope"] || "";
+
+        if (data["establish_date"]) {
+            const parts = String(data["establish_date"]).split("-");
+            if (parts.length >= 3) {
+                yearSelect.value = parts[0];
+                monthSelect.value = String(parseInt(parts[1], 10));
+                updateDays(parseInt(parts[2], 10));
+            }
+        }
+    })
+    .catch(() => showErr("服务器异常，请稍后再试"));
+}
+
+function downloadReport() {
+    if (downloadBtn.disabled) return;
+    window.location.href = `/report/${reportId}/export/docx`;
+}
+
+function exportDocx() {
+    if (exportBtn.disabled) return;
+    window.location.href = `/report/${reportId}/export/docx`;
+}
+
+function saveContent() {
+    if (saveBtn.disabled) return;
+
+    errEl.style.display = "none";
+    okEl.style.display = "none";
+
+    const year = yearSelect.value;
+    const month = pad2(parseInt(monthSelect.value, 10));
+    const day = pad2(parseInt(daySelect.value, 10));
+    const establishDate = `${year}-${month}-${day}`;
+
+    const content = {
+        company_name: document.getElementById("company_name").value.trim(),
+        credit_code: document.getElementById("credit_code").value.trim(),
+        registered_address: document.getElementById("registered_address").value.trim(),
+        actual_address: document.getElementById("actual_address").value.trim(),
+        legal_representative: document.getElementById("legal_representative").value.trim(),
+        establish_date: establishDate,
+        primary_principal: document.getElementById("primary_principal").value.trim(),
+        business_term: document.getElementById("business_term").value.trim(),
+        contact_person: document.getElementById("contact_person").value.trim(),
+        employee_count: document.getElementById("employee_count").value.trim(),
+        business_scope: document.getElementById("business_scope").value.trim(),
+    };
+
+    saveBtn.disabled = true;
+    const old = saveBtn.innerText;
+    saveBtn.innerText = "保存中...";
+
+    fetch(`/report/${reportId}/content`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ content })
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (d.success) showOk(`保存成功（${d.saved || 0} 项）`);
+        else showErr(d.msg || "保存失败");
+        // 重新拉取一次状态，避免保存时被生成锁定
+        loadContent();
+    })
+    .catch(() => showErr("服务器异常，请稍后再试"))
+    .finally(() => {
+        saveBtn.disabled = false;
+        saveBtn.innerText = old;
+        // 如果已经锁定，loadContent 会把按钮禁用回去
+    });
+}
+
+initDateSelects();
+loadContent();
+
+
+</script>
+
+</body>
+</html>

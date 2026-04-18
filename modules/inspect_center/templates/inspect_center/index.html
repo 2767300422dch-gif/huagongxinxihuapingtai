@@ -1,0 +1,95 @@
+{% extends "inspect_center/base.html" %}
+
+{% block title %}检查报告中心{% endblock %}
+
+{% block header_actions %}
+  <a href="/dashboard" class="btn">返回平台首页</a>
+  {% if can_upload_reports %}
+    <a href="{{ url_for('inspect_center.create') }}" class="btn btn-primary">上传新报告</a>
+  {% endif %}
+{% endblock %}
+
+{% block body %}
+  {% if message %}
+    <div class="banner banner-success">{{ message }}</div>
+  {% endif %}
+  {% if error %}
+    <div class="banner banner-error">{{ error }}</div>
+  {% endif %}
+  {% if config_error %}
+    <div class="banner banner-error">{{ config_error }}</div>
+  {% endif %}
+
+  <section class="card meta-grid">
+    <div class="meta-item">
+      <span class="label">当前权限范围</span>
+      <div class="value">
+        {% if scope.level == "self" %}仅本人报告
+        {% elif scope.level == "project" %}本项目部报告
+        {% elif scope.level == "company" %}公司全部项目部报告
+        {% elif scope.level == "all" %}全部报告
+        {% else %}未开通{% endif %}
+      </div>
+    </div>
+    <div class="meta-item">
+      <span class="label">当前登录人</span>
+      <div class="value">{{ current_user.display_name }}</div>
+    </div>
+    <div class="meta-item">
+      <span class="label">上传能力</span>
+      <div class="value">{% if can_upload_reports %}允许上传{% else %}只读/管理{% endif %}</div>
+    </div>
+  </section>
+
+  <section class="card table-wrap">
+    {% if reports %}
+      <table>
+        <thead>
+          <tr>
+            <th>报告标题</th>
+            <th>报告日期</th>
+            <th>检查类型</th>
+            <th>所属项目部</th>
+            <th>上传人</th>
+            <th>检查老师</th>
+            <th>状态</th>
+            <th>更新时间</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for report in reports %}
+            <tr>
+              <td>{{ report.report_title }}</td>
+              <td>{{ report.report_date or "-" }}</td>
+              <td>{{ report.inspect_type }}</td>
+              <td>{{ report.project_org_name or "-" }}</td>
+              <td>{{ report.uploaded_by_name or "-" }}</td>
+              <td>{{ report.inspector_name or "-" }}</td>
+              <td><span class="status-chip">{{ report.report_status }}</span></td>
+              <td>{{ report.updated_at }}</td>
+              <td>
+                <div class="toolbar" style="padding:0; margin:0; border:0; background:none; box-shadow:none;">
+                  <a class="btn" href="{{ url_for('inspect_center.detail', report_id=report.id) }}">查看</a>
+                  {% if scope.level != "company" %}
+                    <a class="btn" href="{{ url_for('inspect_center.edit', report_id=report.id) }}">修改</a>
+                  {% endif %}
+                  {% if report.latest_file_id %}
+                    <a class="btn" href="{{ url_for('inspect_center.download', report_id=report.id, file_id=report.latest_file_id) }}">下载</a>
+                  {% endif %}
+                  {% if scope.level != "company" %}
+                    <form method="post" action="{{ url_for('inspect_center.delete', report_id=report.id) }}" onsubmit="return confirm('确认删除这份检查报告？');">
+                      <button class="btn btn-danger" type="submit">删除</button>
+                    </form>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <div class="empty">当前范围内还没有检查报告。</div>
+    {% endif %}
+  </section>
+{% endblock %}

@@ -1,0 +1,114 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>风控报告管理系统 - 首页</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: "Microsoft YaHei", Arial, sans-serif;
+            background-color: #f2f4f7;
+        }
+        .header {
+            background: #409eff;
+            color: #fff;
+            padding: 15px 30px;
+            font-size: 18px;
+        }
+        .logout {
+            float: right;
+            color: #fff;
+            font-size: 14px;
+            text-decoration: none;
+        }
+        .container {
+            padding: 30px;
+        }
+        .welcome {
+            margin-bottom: 25px;
+            font-size: 16px;
+            color: #333;
+        }
+        .product-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+            gap: 20px;
+        }
+        .product-card {
+            background: #ffffff;
+            border-radius: 8px;
+            padding: 22px 20px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .product-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 18px rgba(0,0,0,0.15);
+        }
+        .product-title {
+            font-size: 16px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 10px;
+        }
+        .product-desc {
+            font-size: 13px;
+            color: #666;
+            line-height: 1.6;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="header">
+    园区 AI 数智化风险分级管控报告编制系统
+    <a class="logout" href="/dashboard">返回平台首页</a>
+</div>
+
+<div class="container">
+    <div class="welcome">
+        欢迎你，<strong>{{ username }}</strong>。请选择需要使用的产品：
+    </div>
+
+    <div class="product-grid">
+        <div class="product-card" onclick="goProduct('risk_control')">
+            <div class="product-title">风险分级管控报告编制</div>
+            <div class="product-desc">
+                基于企业风险点识别结果，完成风险分级、管控措施及风险清单编制。
+            </div>
+        </div>
+
+        <div class="product-card" onclick="goProduct('emergency_plan')">
+            <div class="product-title">应急预案编制</div>
+            <div class="product-desc">
+                覆盖综合应急预案、专项预案和现场处置方案的体系化编制。
+            </div>
+        </div>
+
+        <div class="product-card" onclick="goProduct('responsibility_list')">
+            <div class="product-title">安全生产责任制清单编制</div>
+            <div class="product-desc">
+                明确各级人员安全生产职责，形成可落地的责任清单体系。
+            </div>
+        </div>
+
+        <div class="product-card" onclick="goProduct('management_system')">
+            <div class="product-title">安全生产管理制度编制</div>
+            <div class="product-desc">
+                建立覆盖生产全过程的安全生产管理制度与流程文件。
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function goProduct(productCode) {
+    window.location.href = "/product/" + productCode;
+}
+</script>
+
+</body>
+</html>
+

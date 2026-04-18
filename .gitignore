@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.idea/
+
+venv/
+.venv/
+
+runtime/
+platform.out.log
+platform.err.log
+
+modules/risk_report_system/uploads/
+modules/anquanhuaxiang/data/user_states/
+modules/anquanhuaxiang/data/company_state.json

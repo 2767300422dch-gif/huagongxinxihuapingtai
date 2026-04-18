@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>安全画像导入历史</title>
+  <style>
+    :root {
+      --bg: #08101d;
+      --panel: rgba(8, 18, 35, 0.78);
+      --panel-strong: rgba(10, 22, 42, 0.92);
+      --line: rgba(129, 168, 219, 0.24);
+      --text: #e9f2ff;
+      --muted: #98afcc;
+      --brand: #42d7ff;
+      --soft: rgba(66, 215, 255, 0.1);
+      --ok: #7ef0c6;
+      --warn: #ff9c9c;
+      --shadow: 0 26px 60px rgba(0, 0, 0, 0.35);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(circle at 0 0, rgba(66, 215, 255, 0.18), transparent 34%),
+        radial-gradient(circle at 100% 100%, rgba(29, 78, 216, 0.16), transparent 38%),
+        linear-gradient(135deg, #07101c 0%, #08111f 45%, #0c1628 100%);
+      color: var(--text);
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    .container {
+      width: min(1200px, 100%);
+      margin: 20px auto;
+      padding: 0 16px 24px;
+    }
+    .head {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .head h1 {
+      margin: 0;
+      font-size: 24px;
+    }
+    .head-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      border: 1px solid var(--brand);
+      color: #031420;
+      background: linear-gradient(135deg, #61e8ff, #1bc4ff);
+      text-decoration: none;
+      border-radius: 12px;
+      padding: 9px 12px;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 18px 30px rgba(27, 196, 255, 0.2);
+    }
+    .hint,
+    .banner {
+      margin-bottom: 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      line-height: 1.7;
+      box-shadow: var(--shadow);
+    }
+    .hint {
+      border: 1px solid var(--line);
+      background: var(--soft);
+      color: var(--muted);
+    }
+    .banner.ok {
+      border: 1px solid rgba(126, 240, 198, 0.3);
+      background: rgba(126, 240, 198, 0.12);
+      color: var(--ok);
+    }
+    .banner.err {
+      border: 1px solid rgba(255, 156, 156, 0.3);
+      background: rgba(255, 141, 141, 0.1);
+      color: var(--warn);
+    }
+    .table-wrap {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      overflow: auto;
+      box-shadow: var(--shadow);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 980px;
+    }
+    th, td {
+      padding: 12px 10px;
+      border-bottom: 1px solid rgba(237, 242, 239, 0.18);
+      font-size: 14px;
+      vertical-align: top;
+      text-align: left;
+    }
+    th {
+      background: rgba(10, 22, 42, 0.98);
+      position: sticky;
+      top: 0;
+    }
+    .preview {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .link-btn,
+    .restore-btn,
+    .delete-btn {
+      border: 0;
+      background: none;
+      padding: 0;
+      cursor: pointer;
+      font-size: 14px;
+      text-decoration: none;
+      font-family: inherit;
+    }
+    .link-btn,
+    .restore-btn {
+      color: #74d9ff;
+    }
+    .delete-btn {
+      color: #ff9c9c;
+    }
+    .empty {
+      padding: 18px 2px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="head">
+      <h1>安全画像导入历史</h1>
+      <div class="head-actions">
+        <a class="btn" href="{{ url_for('portrait.index') }}">返回录入页</a>
+        <a class="btn" href="{{ url_for('portrait.ranking') }}">查看安全画像</a>
+        <a class="btn" href="/dashboard">返回平台首页</a>
+      </div>
+    </div>
+
+    <div class="hint">
+      当前用户：{{ current_user.display_name or current_user.mobile or '未识别用户' }}。
+      每次 Excel 导入都会在这里留下记录，并保留当时的原始文件和状态快照。重置按钮只会清空当前录入区，不会删除这里的历史。
+    </div>
+
+    {% if msg %}
+      <div class="banner ok">{{ msg }}</div>
+    {% endif %}
+    {% if err %}
+      <div class="banner err">{{ err }}</div>
+    {% endif %}
+
+    {% if history_rows %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 170px;">导入时间</th>
+              <th>原始文件</th>
+              <th style="width: 90px;">企业数</th>
+              <th style="width: 90px;">隐患数</th>
+              <th style="width: 100px;">匹配项</th>
+              <th>导入摘要</th>
+              <th style="width: 260px;">操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in history_rows %}
+              <tr>
+                <td>{{ row.created_at }}</td>
+                <td>{{ row.source_filename }}</td>
+                <td>{{ row.company_count }}</td>
+                <td>{{ row.row_count }}</td>
+                <td>{{ row.mapped_cells }}</td>
+                <td>
+                  <div class="preview">
+                    {% if row.company_preview %}
+                      {{ row.company_preview|join('、') }}
+                      {% if row.company_preview_more %}
+                        等 {{ row.company_preview_more + row.company_preview|length }} 家企业
+                      {% endif %}
+                    {% else %}
+                      未生成导入摘要
+                    {% endif %}
+                  </div>
+                </td>
+                <td>
+                  <div class="actions">
+                    <a class="link-btn" href="{{ url_for('portrait.history_detail', history_id=row.id) }}">查看</a>
+                    <a class="link-btn" href="{{ url_for('portrait.download_history_file', history_id=row.id) }}">下载原文件</a>
+                    <form method="post" action="{{ url_for('portrait.restore_history', history_id=row.id) }}">
+                      <button class="restore-btn" type="submit" onclick="return confirm('确认用这条历史记录覆盖当前录入区内容？')">恢复到当前录入区</button>
+                    </form>
+                    <form method="post" action="{{ url_for('portrait.delete_history', history_id=row.id) }}">
+                      <button class="delete-btn" type="submit" onclick="return confirm('确认删除这条历史记录？删除后无法恢复。')">删除</button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">当前还没有导入历史。首次导入 Excel 后，这里会自动生成记录。</div>
+    {% endif %}
+  </div>
+</body>
+</html>

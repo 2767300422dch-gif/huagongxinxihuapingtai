@@ -1,0 +1,207 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>表4.2-1 危险有害因素辨识方法选择 - {{ report.report_name }}</title>
+<style>
+    body { font-family:"Microsoft YaHei", Arial, sans-serif; background:#f2f4f7; padding:30px; }
+    .card { background:#fff; padding:18px 20px; border-radius:8px; box-shadow:0 4px 10px rgba(0,0,0,0.06); }
+    .topbar { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+    .title { font-size:18px; font-weight:700; margin:0; }
+    .meta { margin-top:8px; color:#666; font-size:13px; line-height:1.6; }
+    .btn { background:#409eff; color:#fff; border:none; padding:8px 14px; border-radius:4px; cursor:pointer; font-size:14px; }
+    .btn:disabled { background:#a0cfff; cursor:not-allowed; }
+    .btn-secondary { background:#999; }
+    .lock { color:#e67e22; font-weight:600; }
+    table { width:100%; border-collapse:collapse; background:#fff; margin-top:14px; }
+    th, td { border:1px solid #333; padding:8px; text-align:center; font-size:14px; }
+    td.left { text-align:left; }
+    .page-nav {
+        margin-top: 16px;
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 10px;
+    }
+    .page-nav select {
+        padding: 6px 8px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        font-size: 14px;
+        background: #fff;
+    }
+</style>
+</head>
+<body>
+
+<div class="card">
+    <div class="topbar">
+        <div>
+            <p class="title">表4.2-1 危险有害因素辨识方法选择：{{ report.report_name }}</p>
+            <div class="meta">
+                项目：{{ report.project_name }}<br>
+                状态：<span id="statusText">{{ report.status }}</span>
+                <span id="lockHint" class="lock" style="display:none;">（已锁定，仅可查看）</span>
+            </div>
+        </div>
+        <div>
+            <button id="downloadBtn" class="btn btn-secondary" onclick="downloadReport()" style="display:none;">下载Word</button>
+            <button id="exportBtn" class="btn btn-secondary" onclick="exportDocx()" style="display:none;">导出Word</button>
+        </div>
+    </div>
+
+    <table id="methodTable">
+        <thead>
+            <tr>
+                <th style="width:3%;">序号</th>
+                <th style="width:20%;">作业单元</th>
+                <th style="width:22%;">子单元</th>
+                <th style="width:50%;">辨识方法选择</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+
+    <div class="page-nav">
+        <a class="btn btn-secondary" href="{{ page_flow[current_page-2].url if current_page > 1 else 'javascript:void(0)' }}">上一页</a>
+        <select id="pageSelect">
+            {% for p in page_flow %}
+                <option value="{{ p.url }}" {% if p.no == current_page %}selected{% endif %}>{{ p.no }}</option>
+            {% endfor %}
+        </select>
+        <a class="btn btn-secondary" href="{{ page_flow[current_page].url if current_page < page_flow|length else 'javascript:void(0)' }}">下一页</a>
+    </div>
+</div>
+
+<script>
+const reportId = {{ report.id }};
+const statusText = document.getElementById("statusText");
+const lockHint = document.getElementById("lockHint");
+const downloadBtn = document.getElementById("downloadBtn");
+const exportBtn = document.getElementById("exportBtn");
+const pageSelect = document.getElementById("pageSelect");
+const tbody = document.querySelector("#methodTable tbody");
+
+const UNIT_CONFIG = {
+    base: {
+        label: "基础管理",
+        rows: [
+            { subunit: "基础管理", method: "安全检查表法（SCL）" }
+        ]
+    },
+    office: {
+        label: "办公区域",
+        rows: [
+            { subunit: "作业环境", method: "安全检查表法（SCL）" },
+            { subunit: "危险物质", method: "安全检查表法（SCL）" },
+            { subunit: "作业活动", method: "作业危险分析法（JHA）" }
+        ]
+    },
+    canteen: {
+        label: "食堂",
+        rows: [
+            { subunit: "作业环境", method: "安全检查表法（SCL）" },
+            { subunit: "设备设施", method: "安全检查表法（SCL）" },
+            { subunit: "危险物质", method: "安全检查表法（SCL）" },
+            { subunit: "作业活动", method: "作业危险分析法（JHA）" }
+        ]
+    },
+    utility: {
+        label: "公用工程及辅助设施",
+        rows: [
+            { subunit: "作业环境", method: "安全检查表法（SCL）" },
+            { subunit: "设备设施", method: "安全检查表法（SCL）" },
+            { subunit: "危险物质", method: "安全检查表法（SCL）" },
+            { subunit: "作业活动", method: "作业危险分析法（JHA）" }
+        ]
+    },
+    tenant: {
+        label: "租户",
+        rows: [
+            { subunit: "作业环境", method: "安全检查表法（SCL）" }
+        ]
+    }
+};
+
+function setDownloadable(status) {
+    const downloadable = status && status !== "draft";
+    downloadBtn.style.display = downloadable ? "inline-block" : "none";
+    downloadBtn.disabled = !downloadable;
+}
+
+function setExportable(status) {
+    const exportable = status && status !== "draft";
+    exportBtn.style.display = exportable ? "inline-block" : "none";
+    exportBtn.disabled = !exportable;
+}
+
+if (pageSelect) {
+    pageSelect.addEventListener("change", function () {
+        window.location.href = this.value;
+    });
+}
+
+function loadContent() {
+    fetch(`/report/${reportId}/content`, { method: "GET", credentials: "same-origin" })
+    .then(r => r.json())
+    .then(d => {
+        if (!d.success) return;
+        statusText.innerText = d.status || "";
+        lockHint.style.display = d.status !== "draft" ? "inline" : "none";
+        setDownloadable(d.status);
+        setExportable(d.status);
+        const data = d.data || {};
+        let selected = [];
+        if (data.work_unit_selected) {
+            try { selected = JSON.parse(data.work_unit_selected); } catch (_) { selected = []; }
+        }
+        renderTable(selected);
+    })
+    .catch(() => {});
+}
+
+function renderTable(selectedUnits) {
+    tbody.innerHTML = "";
+    let index = 1;
+    selectedUnits.forEach(key => {
+        const cfg = UNIT_CONFIG[key];
+        if (!cfg) return;
+        cfg.rows.forEach((row, idx) => {
+            const tr = document.createElement("tr");
+            const tdIdx = document.createElement("td");
+            tdIdx.textContent = index;
+            tr.appendChild(tdIdx);
+            if (idx === 0) {
+                const tdUnit = document.createElement("td");
+                tdUnit.textContent = cfg.label;
+                tdUnit.rowSpan = cfg.rows.length;
+                tr.appendChild(tdUnit);
+            }
+            const tdSub = document.createElement("td");
+            tdSub.textContent = row.subunit;
+            tr.appendChild(tdSub);
+            const tdMethod = document.createElement("td");
+            tdMethod.textContent = row.method;
+            tdMethod.className = "left";
+            tr.appendChild(tdMethod);
+            tbody.appendChild(tr);
+            index += 1;
+        });
+    });
+}
+
+function downloadReport() {
+    if (downloadBtn.disabled) return;
+    window.location.href = `/report/${reportId}/export/docx`;
+}
+
+function exportDocx() {
+    if (exportBtn.disabled) return;
+    window.location.href = `/report/${reportId}/export/docx`;
+}
+
+loadContent();
+</script>
+
+</body>
+</html>

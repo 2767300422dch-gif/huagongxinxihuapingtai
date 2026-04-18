@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>企业安全画像录入</title>
+  <style>
+    :root {
+      --bg: #08101d;
+      --bg-soft: #0d1728;
+      --panel: rgba(8, 18, 35, 0.78);
+      --panel-strong: rgba(10, 22, 42, 0.92);
+      --card: rgba(7, 19, 36, 0.72);
+      --line: rgba(129, 168, 219, 0.24);
+      --line-strong: rgba(111, 201, 255, 0.38);
+      --text: #e9f2ff;
+      --muted: #98afcc;
+      --brand: #42d7ff;
+      --brand-soft: rgba(66, 215, 255, 0.14);
+      --warn: #ff9c9c;
+      --ok: #7ef0c6;
+      --shadow: 0 26px 60px rgba(0, 0, 0, 0.35);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 0 0, rgba(66, 215, 255, 0.18), transparent 34%),
+        radial-gradient(circle at 100% 100%, rgba(29, 78, 216, 0.16), transparent 38%),
+        linear-gradient(135deg, #07101c 0%, #08111f 45%, #0c1628 100%);
+    }
+    .wrap {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      min-height: 100vh;
+    }
+    .side {
+      border-right: 1px solid var(--line);
+      padding: 20px 14px;
+      background: var(--panel-strong);
+      overflow: auto;
+      backdrop-filter: blur(18px);
+      box-shadow: var(--shadow);
+    }
+    .logo {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+    .small {
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 12px;
+      line-height: 1.7;
+    }
+    .action-panel,
+    .company-panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
+    }
+    .action-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px 16px;
+      align-items: stretch;
+    }
+    .action-btn {
+      min-height: 52px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 16px;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      line-height: 1.2;
+    }
+    .action-file {
+      grid-column: 1;
+      user-select: none;
+    }
+    .action-template {
+      grid-column: 2;
+    }
+    .action-import {
+      grid-column: 1;
+    }
+    .action-portrait {
+      grid-column: 1;
+    }
+    .action-history {
+      grid-column: 2;
+    }
+    .action-reset {
+      grid-column: 1;
+    }
+    .file-input {
+      display: none;
+    }
+    .file-status {
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.6;
+      min-height: 20px;
+    }
+    .section-title {
+      margin: 0 0 10px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .company-list {
+      display: grid;
+      gap: 8px;
+    }
+    .company-item {
+      display: block;
+      text-decoration: none;
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px;
+      background: rgba(8, 18, 35, 0.7);
+      font-size: 14px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18);
+    }
+    .company-item.active {
+      border-color: var(--line-strong);
+      background: var(--brand-soft);
+      font-weight: 700;
+    }
+    .company-selector {
+      width: 100%;
+      min-height: 340px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: rgba(8, 15, 28, 0.82);
+      color: var(--text);
+      padding: 6px;
+      font-size: 14px;
+    }
+    .company-selector option {
+      padding: 8px 10px;
+      border-radius: 8px;
+    }
+    .company-selector-note {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+    .btn {
+      border: 1px solid rgba(118, 236, 255, 0.72);
+      border-radius: 18px;
+      padding: 12px 14px;
+      background: linear-gradient(135deg, #76ecff 0%, #32d3ff 52%, #1bbcff 100%);
+      cursor: pointer;
+      color: #031420;
+      text-decoration: none;
+      text-align: center;
+      font-size: 15px;
+      font-weight: 700;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.48),
+        0 16px 34px rgba(50, 211, 255, 0.28);
+      transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+    }
+    .btn:hover {
+      transform: translateY(-1px);
+      background: linear-gradient(135deg, #8af0ff 0%, #49dcff 52%, #24c5ff 100%);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.56),
+        0 18px 38px rgba(50, 211, 255, 0.34);
+    }
+    .btn.warn {
+      color: #3b0912;
+      background: linear-gradient(135deg, #ffb3b3 0%, #ff8f8f 52%, #ff7272 100%);
+      border-color: rgba(255, 156, 156, 0.55);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.48),
+        0 16px 34px rgba(255, 114, 114, 0.22);
+    }
+    .btn.warn:hover {
+      background: linear-gradient(135deg, #ffc0c0 0%, #ff9f9f 52%, #ff7f7f 100%);
+    }
+    .main {
+      padding: 18px;
+    }
+    .head {
+      display: flex;
+      gap: 10px;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .head h1 {
+      margin: 0;
+      font-size: 22px;
+    }
+    .head-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    .banner {
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      font-size: 14px;
+    }
+    .banner.ok {
+      border: 1px solid rgba(126, 240, 198, 0.3);
+      background: rgba(126, 240, 198, 0.12);
+      color: var(--ok);
+    }
+    .banner.err {
+      border: 1px solid rgba(255, 156, 156, 0.3);
+      background: rgba(255, 141, 141, 0.1);
+      color: var(--warn);
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(120px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .metric {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+      box-shadow: var(--shadow);
+    }
+    .metric .k {
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .metric .v {
+      margin-top: 4px;
+      font-size: 20px;
+      font-weight: 700;
+    }
+    .table-card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      overflow: auto;
+      box-shadow: var(--shadow);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 1200px;
+    }
+    th, td {
+      border-bottom: 1px solid rgba(237, 242, 239, 0.18);
+      padding: 8px;
+      font-size: 13px;
+      vertical-align: top;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background: rgba(10, 22, 42, 0.98);
+      z-index: 1;
+      text-align: left;
+    }
+    input[type="text"], select {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 7px 8px;
+      font-size: 13px;
+      background: rgba(8, 15, 28, 0.82);
+      color: var(--text);
+    }
+    .multi-list {
+      margin-top: 6px;
+      padding: 6px 8px;
+      border: 1px dashed var(--line);
+      border-radius: 8px;
+      background: rgba(8, 18, 35, 0.56);
+      font-size: 12px;
+      color: #b4d7f9;
+      line-height: 1.4;
+    }
+    .multi-item + .multi-item {
+      margin-top: 4px;
+    }
+    .row-total {
+      text-align: right;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    @media (max-width: 1200px) {
+      .wrap { grid-template-columns: 1fr; }
+      .side { border-right: 0; border-bottom: 1px solid var(--line); }
+      .metrics { grid-template-columns: 1fr; }
+      .action-grid { grid-template-columns: 1fr; }
+      .action-file,
+      .action-template,
+      .action-import,
+      .action-portrait,
+      .action-history,
+      .action-reset {
+        grid-column: auto;
+      }
+      .company-selector {
+        min-height: 260px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <aside class="side">
+      <div class="logo">安全画像录入</div>
+      <div class="small">支持按照规范 Excel 批量导入企业隐患及人、机、环、管四类因素信息，当前录入区状态已改为数据库存储。</div>
+
+      <div class="action-panel">
+        <form method="post" action="{{ url_for('portrait.import_excel') }}" enctype="multipart/form-data">
+          <input id="portraitImportFile" class="file-input" type="file" name="import_file" accept=".xlsx,.xls" multiple>
+          <div class="action-grid">
+            <label for="portraitImportFile" class="btn action-btn action-file">选择文件</label>
+            <a class="btn action-btn action-template" href="{{ url_for('portrait.download_template') }}">表格格式下载</a>
+            <button class="btn action-btn action-import" type="submit">
+              {% if has_imported_companies %}导入并追加{% else %}导入系统{% endif %}
+            </button>
+            <a class="btn action-btn action-portrait" href="{{ url_for('portrait.ranking') }}">查看画像</a>
+            <a class="btn action-btn action-history" href="{{ url_for('portrait.history') }}">查看导入历史</a>
+            <button
+              class="btn warn action-btn action-reset"
+              type="submit"
+              formaction="{{ url_for('portrait.reset') }}"
+              formmethod="post"
+              onclick="return confirm('确认清空当前录入区内容？历史导入记录会保留。')"
+            >
+              重置数据
+            </button>
+          </div>
+          <div class="file-status" id="portraitFileStatus">未选择任何文件</div>
+        </form>
+      </div>
+
+      <div class="company-panel">
+        <p class="section-title">企业列表</p>
+        {% if use_company_selector %}
+          <form method="get">
+            <select class="company-selector" name="c" size="10" onchange="this.form.submit()">
+              {% for item in nav_items %}
+                <option value="{{ item.index }}" {% if item.index == selected_idx %}selected{% endif %}>
+                  {{ loop.index }}. {{ item.name or ('企业' ~ (item.index + 1)) }}
+                </option>
+              {% endfor %}
+            </select>
+          </form>
+          <div class="company-selector-note">当前企业超过 10 家，已切换为滚动选择列表。</div>
+        {% else %}
+          <div class="company-list">
+            {% for item in nav_items %}
+              <a class="company-item {% if item.index == selected_idx %}active{% endif %}" href="{{ url_for('portrait.index', c=item.index) }}">
+                {{ loop.index }}. {{ item.name or ('企业' ~ (item.index + 1)) }}
+              </a>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="head">
+        <h1>{{ selected_company.name or ('企业' ~ (selected_idx + 1)) }}</h1>
+        <div class="head-actions">
+          <a class="btn" href="/dashboard">返回平台首页</a>
+        </div>
+      </div>
+
+      {% if msg %}
+        <div class="banner ok">{{ msg }}</div>
+      {% endif %}
+      {% if err %}
+        <div class="banner err">{{ err }}</div>
+      {% endif %}
+
+      <div class="metrics">
+        <div class="metric">
+          <div class="k">隐患数（已使用行）</div>
+          <div class="v">{{ selected_metrics.hazard_count }}</div>
+        </div>
+        <div class="metric">
+          <div class="k">危险有害因素合计值</div>
+          <div class="v">{{ '%.0f'|format(selected_metrics.danger_degree) }}</div>
+        </div>
+        <div class="metric">
+          <div class="k">风险数（四要素命中数）</div>
+          <div class="v">{{ selected_metrics.risk_count }}</div>
+        </div>
+      </div>
+
+      <form method="post">
+        <input type="hidden" name="company_idx" value="{{ selected_idx }}">
+        <input type="hidden" name="row_count" value="{{ display_rows }}">
+        <div style="margin-bottom:10px;">
+          <label style="font-size:13px;color:var(--muted);">公司名称（可编辑）</label>
+          <input type="text" name="company_name" value="{{ selected_company.name }}" placeholder="请输入公司名称">
+        </div>
+        <div class="table-card">
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 60px;">序号</th>
+                <th style="min-width: 260px;">隐患描述</th>
+                <th style="min-width: 300px;">人的因素</th>
+                <th style="min-width: 300px;">机的因素</th>
+                <th style="min-width: 260px;">环的因素</th>
+                <th style="min-width: 280px;">管的因素</th>
+                <th style="width: 90px;">本行得分</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for i in range(display_rows) %}
+                {% set issue = selected_company.issues[i] %}
+                {% set row = namespace(total=0) %}
+                <tr>
+                  <td>{{ i + 1 }}</td>
+                  <td>
+                    <input type="text" name="desc_{{ i }}" value="{{ issue.desc }}" placeholder="可输入隐患描述（可留空）">
+                  </td>
+                  {% for label, code in factor_fields %}
+                    <td>
+                      {% set current_ids = issue[code].split('||') if issue[code] else [] %}
+                      <input type="hidden" name="{{ code }}_{{ i }}_raw" value="{{ issue[code] }}">
+                      <select name="{{ code }}_{{ i }}">
+                        <option value="">-- 不选择 --</option>
+                        {% for opt in options_by_code[code] %}
+                          {% if opt.id in current_ids %}
+                            {% set row.total = row.total + opt.score %}
+                          {% endif %}
+                          <option value="{{ opt.id }}" {% if current_ids and opt.id == current_ids[0] %}selected{% endif %}>{{ opt.display }}</option>
+                        {% endfor %}
+                      </select>
+                      {% if current_ids %}
+                        <div class="multi-list">
+                          {% for sid in current_ids %}
+                            <div class="multi-item">{{ loop.index }}. {{ option_display_map.get(sid, sid) }}</div>
+                          {% endfor %}
+                        </div>
+                      {% endif %}
+                    </td>
+                  {% endfor %}
+                  <td class="row-total">{{ row.total|int }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </form>
+    </main>
+  </div>
+  <script>
+    const portraitImportFile = document.getElementById("portraitImportFile");
+    const portraitFileStatus = document.getElementById("portraitFileStatus");
+
+    if (portraitImportFile && portraitFileStatus) {
+      const renderPortraitFileStatus = () => {
+        const files = Array.from(portraitImportFile.files || []);
+        if (!files.length) {
+          portraitFileStatus.textContent = "未选择任何文件";
+          return;
+        }
+
+        const names = files.map((file) => file.name);
+        if (names.length === 1) {
+          portraitFileStatus.textContent = names[0];
+          return;
+        }
+
+        const preview = names.slice(0, 2).join("、");
+        portraitFileStatus.textContent = `已选择 ${names.length} 个文件：${preview}${names.length > 2 ? " 等" : ""}`;
+      };
+
+      portraitImportFile.addEventListener("change", renderPortraitFileStatus);
+      renderPortraitFileStatus();
+    }
+  </script>
+</body>
+</html>

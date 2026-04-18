@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>华工智慧AI平台 - 首页</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='main/styles.css') }}">
+</head>
+<body class="dashboard-shell">
+  <div class="ambient ambient-left"></div>
+  <div class="ambient ambient-right"></div>
+
+  <main class="dashboard-layout">
+    <header class="dashboard-header">
+      <div>
+        <p class="card-kicker">PLATFORM HOME</p>
+        <h1>华工智慧AI平台</h1>
+        <p class="card-subtitle">平台主入口已经切换到统一账号、统一会话和统一模块注册表，后续模块都从这里接入。</p>
+        <p class="dashboard-userline">
+          当前登录：{{ current_user.display_name }}
+          {% if current_user.org_name %} | {{ current_user.org_name }}{% endif %}
+          {% if current_role_names %} | {{ current_role_names|join('、') }}{% endif %}
+        </p>
+      </div>
+      <a href="{{ url_for('platform.logout') }}" class="secondary-button">退出登录</a>
+    </header>
+
+    <section class="home-intro">
+      <div class="intro-line"></div>
+      <p>请选择需要进入的平台模块</p>
+    </section>
+
+    <section class="portal-grid">
+      {% for module in available_modules %}
+        <a href="{{ url_for(module.entry_endpoint, slug=module.slug) if module.entry_endpoint == 'platform.module_placeholder' else url_for(module.entry_endpoint) }}" class="portal-card portal-link">
+          <span class="portal-index">{{ "%02d"|format(module.order_no) }}</span>
+          <span class="dashboard-tag">{{ module.tag }}</span>
+          <h2>{{ module.name }}</h2>
+          <p>{{ module.description }}</p>
+          <span class="portal-action">进入系统</span>
+        </a>
+      {% endfor %}
+    </section>
+  </main>
+</body>
+</html>

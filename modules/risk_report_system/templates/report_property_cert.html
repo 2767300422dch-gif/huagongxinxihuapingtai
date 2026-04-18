@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>2.5.5 物业单位持证情况 - {{ report.report_name }}</title>
+<style>
+    body { font-family:"Microsoft YaHei", Arial, sans-serif; background:#f2f4f7; padding:30px; }
+    .card { background:#fff; padding:18px 20px; border-radius:8px; box-shadow:0 4px 10px rgba(0,0,0,0.06); }
+    .topbar { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+    .title { font-size:18px; font-weight:700; margin:0; }
+    .meta { margin-top:8px; color:#666; font-size:13px; line-height:1.6; }
+    .btn { background:#409eff; color:#fff; border:none; padding:8px 14px; border-radius:4px; cursor:pointer; font-size:14px; }
+    .btn:disabled { background:#a0cfff; cursor:not-allowed; }
+    .btn-secondary { background:#999; }
+    .error { margin-top:10px; font-size:13px; color:#e74c3c; display:none; }
+    .ok { margin-top:10px; font-size:13px; color:#2e7d32; display:none; }
+    .lock { color:#e67e22; font-weight:600; }
+    .section { margin-top:16px; }
+    .section-title { font-weight:700; margin-bottom:8px; }
+    table {
+        width:100%;
+        border-collapse:collapse;
+        background:#fff;
+    }
+    th, td {
+        border:1px solid #333;
+        padding:8px;
+        text-align:center;
+        font-size:14px;
+    }
+    input, select {
+        width:100%;
+        box-sizing:border-box;
+        border:none;
+        outline:none;
+        padding:6px 4px;
+        font-size:14px;
+        background:transparent;
+    }
+    .controls { margin:8px 0 12px; display:flex; gap:10px; }
+    .date-selects { display:flex; gap:6px; justify-content:center; align-items:center; }
+    .date-selects select { width:auto; min-width:88px; border:1px solid #ddd; border-radius:4px; padding:6px 8px; background:#fff; }
+    .warning {
+        display:none;
+        margin-top:10px;
+        padding:10px;
+        border:1px solid #f5c6cb;
+        background:#fff3f4;
+        color:#b71c1c;
+        font-size:13px;
+        line-height:1.6;
+        white-space:pre-wrap;
+    }
+    .page-nav {
+        margin-top: 16px;
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 10px;
+    }
+    .page-nav select {
+        padding: 6px 8px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        font-size: 14px;
+        background: #fff;
+        width: 60px;
+    }
+</style>
+</head>
+<body>
+
+<div class="card">
+    <div class="topbar">
+        <div>
+            <p class="title">2.5.5 物业单位持证情况：{{ report.report_name }}</p>
+            <div class="meta">
+                项目：{{ report.project_name }}<br>
+                状态：<span id="statusText">{{ report.status }}</span>
+                <span id="lockHint" class="lock" style="display:none;">（已锁定，仅可查看）</span>
+            </div>
+        </div>
+        <div>
+            <button id="downloadBtn" class="btn btn-secondary" onclick="downloadReport()" style="display:none;">下载Word</button>
+            <button id="exportBtn" class="btn btn-secondary" onclick="exportDocx()" style="display:none;">导出Word</button>
+        </div>
+    </div>
+
+    <div id="err" class="error"></div>
+    <div id="ok" class="ok"></div>
+
+    <div class="section">
+        <div class="section-title">物业单位单元持证情况</div>
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:8%;">序号</th>
+                    <th style="width:12%;">姓名</th>
+                    <th style="width:30%;">证书名称</th>
+                    <th style="width:16%;">资质证号</th>
+                    <th style="width:17%;">发证日期</th>
+                    <th style="width:17%;">复审日期</th>
+                </tr>
+            </thead>
+            <tbody id="certBody"></tbody>
+        </table>
+        <div class="controls">
+            <button class="btn btn-secondary" id="addRowBtn">+ 添加人员</button>
+            <button class="btn btn-secondary" id="removeRowBtn">- 删除人员</button>
+        </div>
+    </div>
+
+    <div class="page-nav">
+        <button id="saveBtn" class="btn" onclick="saveContent()">保存</button>
+        <a class="btn btn-secondary" href="{{ page_flow[current_page-2].url if current_page > 1 else 'javascript:void(0)' }}">上一页</a>
+        <select id="pageSelect">
+            {% for p in page_flow %}
+                <option value="{{ p.url }}" {% if p.no == current_page %}selected{% endif %}>{{ p.no }}</option>
+            {% endfor %}
+        </select>
+        <a class="btn btn-secondary" href="{{ page_flow[current_page].url if current_page < page_flow|length else 'javascript:void(0)' }}">下一页</a>
+    </div>
+</div>
+
+<script>
+const reportId = {{ report.id }};
+const saveBtn = document.getElementById("saveBtn");
+const downloadBtn = document.getElementById("downloadBtn");
+const exportBtn = document.getElementById("exportBtn");
+const errEl = document.getElementById("err");
+const okEl = document.getElementById("ok");
+const statusText = document.getElementById("statusText");
+const lockHint = document.getElementById("lockHint");
+const pageSelect = document.getElementById("pageSelect");
+const certBody = document.getElementById("certBody");
+const addRowBtn = document.getElementById("addRowBtn");
+const removeRowBtn = document.getElementById("removeRowBtn");
+
+const certOptions = [
+    "生产经营单位负责人",
+    "安全生产管理人员",
+    "消防安全责任人",
+    "消防安全管理员证",
+    "消防设施操作员证（四级）",
+    "工业锅炉司炉（G1)",
+    "制冷证",
+    "专（兼）职消防管理人",
+    "特种设备安全管理A证",
+    "证书名称",
+    "电工证",
+    "制冷与空调作业",
+    "制冷设备维修工",
+    "建（构）筑物消防员（三级）",
+    "弱电工程师证",
+    "低压电工证",
+    "高压电工证",
+    "消防培训合格证"
+];
+
+
+const fireWarnMessage = `根据《消防控制室通用技术要求》（GB 25506-2010）3.1消防控制室值班时间和人员应符合以下要求：实行每日24h值班制度。值班人员应通过消防行业特有工种职业技能鉴定，持有初级技能以a）上等级的职业资格证书。 每班工作时间应不大于8h，每班人员应不少于2人。值班人员对火灾报警控制器进行日检”查、接班、交班时，应填写《消防控制室值班记录表》（见表A.1）的相关内容。值班期间每2h记录一次消防控制室内消防设备的运行情况，及时记录消防控制室内消防设备的火警或故障情况。`;
+
+function buildDateSelect(value) {
+    const wrap = document.createElement("div");
+    wrap.className = "date-selects";
+    const parts = (value || "").split("-");
+    const year = parts[0] || "";
+    const month = parts[1] || "";
+    const day = parts[2] || "";
+
+    const yearSel = document.createElement("select");
+    const monthSel = document.createElement("select");
+    const daySel = document.createElement("select");
+    yearSel.innerHTML = `<option value="">年</option>` + buildOptions(1900, 2100, year);
+    monthSel.innerHTML = `<option value="">月</option>` + buildOptions(1, 12, month);
+    daySel.innerHTML = `<option value="">日</option>` + buildOptions(1, 31, day);
+    const yearLabel = document.createElement("span");
+    yearLabel.textContent = "年";
+    const monthLabel = document.createElement("span");
+    monthLabel.textContent = "月";
+    const dayLabel = document.createElement("span");
+    dayLabel.textContent = "日";
+    wrap.appendChild(yearSel);
+    wrap.appendChild(yearLabel);
+    wrap.appendChild(monthSel);
+    wrap.appendChild(monthLabel);
+    wrap.appendChild(daySel);
+    wrap.appendChild(dayLabel);
+    return { wrap, yearSel, monthSel, daySel };
+}
+
+function buildOptions(start, end, selected) {
+    let html = "";
+    for (let i = start; i <= end; i++) {
+        const v = String(i).padStart(2, "0");
+        const sel = (String(selected).padStart(2, "0") === v) ? "selected" : "";
+        html += `<option value="${v}" ${sel}>${v}</option>`;
+    }
+    return html;
+}
+
+
+function showErr(msg) {
+    errEl.innerText = msg;
+    errEl.style.display = "block";
+    okEl.style.display = "none";
+}
+function showOk(msg) {
+    okEl.innerText = msg;
+    okEl.style.display = "block";
+    errEl.style.display = "none";
+}
+
+function setLocked(locked) {
+    saveBtn.disabled = locked;
+    lockHint.style.display = locked ? "inline" : "none";
+    const inputs = document.querySelectorAll("input, select");
+    inputs.forEach(i => i.disabled = locked);
+    addRowBtn.disabled = locked;
+    removeRowBtn.disabled = locked;
+}
+
+function setDownloadable(status) {
+    const downloadable = status && status !== "draft";
+    downloadBtn.style.display = downloadable ? "inline-block" : "none";
+    downloadBtn.disabled = !downloadable;
+}
+
+function setExportable(status) {
+    const exportable = status && status !== "draft";
+    exportBtn.style.display = exportable ? "inline-block" : "none";
+    exportBtn.disabled = !exportable;
+}
+
+if (pageSelect) {
+    pageSelect.addEventListener("change", function () {
+        window.location.href = this.value;
+    });
+}
+
+
+function needFireWarn() {
+    const rows = Array.from(certBody.children);
+    const matches = rows.filter(r => r.children[2].querySelector("select")?.value === "消防设施操作员证（四级）");
+    return matches.length > 0 && matches.length < 6;
+}
+function addRow(row) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+        <td></td>
+        <td><input value="${(row?.name || row?.person_name || "")}"></td>
+        <td>
+            <select>
+                ${certOptions.map(o => `<option value="${o}" ${o === row?.cert_name ? "selected" : ""}>${o}</option>`).join("")}
+            </select>
+        </td>
+        <td><input value="${row?.cert_no || ""}"></td>
+        <td></td>
+        <td></td>
+    `;
+    const issueTd = tr.children[4];
+    const issueSel = buildDateSelect(row?.issue_date || "");
+    issueTd.appendChild(issueSel.wrap);
+    const reviewTd = tr.children[5];
+    const reviewSel = buildDateSelect(row?.review_date || "");
+    reviewTd.appendChild(reviewSel.wrap);
+    certBody.appendChild(tr);
+    refreshIndex();
+}
+
+function refreshIndex() {
+    Array.from(certBody.children).forEach((row, i) => {
+        row.children[0].innerText = i + 1;
+    });
+}
+
+function getRows() {
+    return Array.from(certBody.children).map(row => {
+        const name = row.children[1].querySelector("input").value.trim();
+        const certName = row.children[2].querySelector("select").value;
+        const certNo = row.children[3].querySelector("input").value.trim();
+        const issueWrap = row.children[4].querySelector(".date-selects");
+        const issueSel = issueWrap ? issueWrap.querySelectorAll("select") : [];
+        const iy = issueSel[0]?.value || "";
+        const im = issueSel[1]?.value || "";
+        const id = issueSel[2]?.value || "";
+        const issueDate = iy && im && id ? `${iy}-${im}-${id}` : "";
+        const reviewWrap = row.children[5].querySelector(".date-selects");
+        const reviewSel = reviewWrap ? reviewWrap.querySelectorAll("select") : [];
+        const ry = reviewSel[0]?.value || "";
+        const rm = reviewSel[1]?.value || "";
+        const rd = reviewSel[2]?.value || "";
+        const reviewDate = ry && rm && rd ? `${ry}-${rm}-${rd}` : "";
+        return { name, cert_name: certName, cert_no: certNo, issue_date: issueDate, review_date: reviewDate };
+    });
+}
+
+
+
+
+addRowBtn.addEventListener("click", () => {
+    addRow({ name: "", cert_name: certOptions[0], cert_no: "", issue_date: "", review_date: "" });
+});
+removeRowBtn.addEventListener("click", () => {
+    if (certBody.children.length <= 1) return;
+    certBody.removeChild(certBody.lastElementChild);
+    refreshIndex();
+});
+
+function loadContent() {
+    fetch(`/report/${reportId}/content`, { method: "GET", credentials: "same-origin" })
+    .then(r => r.json())
+    .then(d => {
+        if (!d.success) {
+            showErr(d.msg || "加载失败");
+            return;
+        }
+        statusText.innerText = d.status || "";
+        setLocked(d.status !== "draft");
+        setDownloadable(d.status);
+        setExportable(d.status);
+
+        const data = d.data || {};
+        let rows = [];
+        if (data["property_cert_rows"]) {
+            try { rows = JSON.parse(data["property_cert_rows"]); } catch (_) { rows = []; }
+        }
+        if (!Array.isArray(rows) || rows.length === 0) {
+            rows = [
+                { cert_name: "生产经营单位负责人", person_name: "", count: "", note: "" },
+                { cert_name: "安全生产管理人员", person_name: "", count: "", note: "" }
+            ];
+        }
+        certBody.innerHTML = "";
+        rows.forEach(r => addRow(r));
+    })
+    .catch(() => showErr("服务器异常，请稍后再试"));
+}
+
+function downloadReport() {
+    if (downloadBtn.disabled) return;
+    window.location.href = `/report/${reportId}/export/docx`;
+}
+function exportDocx() {
+    if (exportBtn.disabled) return;
+    window.location.href = `/report/${reportId}/export/docx`;
+}
+
+function saveContent() {
+    if (saveBtn.disabled) return;
+    errEl.style.display = "none";
+    okEl.style.display = "none";
+
+    if (needFireWarn()) {
+        alert(fireWarnMessage);
+        return;
+    }
+
+
+    const content = {
+        property_cert_rows: JSON.stringify(getRows())
+    };
+
+    saveBtn.disabled = true;
+    const old = saveBtn.innerText;
+    saveBtn.innerText = "保存中..";
+
+    fetch(`/report/${reportId}/content`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ content })
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (d.success) showOk(`保存成功（${d.saved || 0} 项）`);
+        else showErr(d.msg || "保存失败");
+        loadContent();
+    })
+    .catch(() => showErr("服务器异常，请稍后再试"))
+    .finally(() => {
+        saveBtn.disabled = false;
+        saveBtn.innerText = old;
+    });
+}
+
+loadContent();
+</script>
+
+</body>
+</html>
