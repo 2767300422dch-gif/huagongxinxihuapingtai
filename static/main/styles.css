@@ -418,7 +418,7 @@ input:focus {
   padding: 1.85rem;
 }
 
-.portal-grid > .portal-link:last-child:nth-child(odd) {
+.portal-grid > :last-child:nth-child(odd) {
   grid-column: 1 / -1;
   max-width: calc(50% - 0.65rem);
   width: 100%;
@@ -440,6 +440,24 @@ input:focus {
 .portal-card:hover {
   border-color: rgba(66, 215, 255, 0.46);
   box-shadow: 0 30px 62px rgba(0, 0, 0, 0.42);
+}
+
+.portal-placeholder {
+  border-style: dashed;
+  border-color: rgba(126, 240, 198, 0.34);
+  background:
+    linear-gradient(160deg, rgba(10, 32, 40, 0.94), rgba(8, 16, 30, 0.88)),
+    rgba(7, 19, 36, 0.56);
+}
+
+.portal-placeholder::before {
+  background: radial-gradient(circle at top right, rgba(126, 240, 198, 0.15), transparent 34%);
+}
+
+.portal-placeholder .portal-action {
+  background: rgba(126, 240, 198, 0.12);
+  border-color: rgba(126, 240, 198, 0.24);
+  color: var(--success);
 }
 
 .portal-card h2 {

@@ -53,8 +53,10 @@ class AppRoutesTestCase(unittest.TestCase):
         self.assertIn("华工智慧AI平台", body)
         self.assertIn("/risk-report/", body)
         self.assertIn("/contract-review/", body)
-        self.assertIn("安全培训课程开发", body)
+        self.assertIn("/training-agent-matrix/", body)
         self.assertIn("/inspect/", body)
+        self.assertIn("FUTURE SLOT", body)
+        self.assertIn("模块 7（预留）", body)
 
     def test_contract_review_page_after_login(self):
         self._login_session()
